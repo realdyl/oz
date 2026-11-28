@@ -110,7 +110,7 @@ func _stage_party_for_dialogue(npc_node: Node3D) -> void:
 		_dlg_front_dir = front_dir
 
 		var n_name := npc_node.name.to_lower()
-		var arc_radius := 5.6 if (n_name.contains("wizard") or n_name.contains("projection")) else 4.25
+		var arc_radius := 5.2 if (n_name.contains("wizard") or n_name.contains("projection")) else 3.15
 		var count := party_list.size()
 		var span_deg := minf(104.0, float(maxi(count - 1, 0)) * 28.0)
 

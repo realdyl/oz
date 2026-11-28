@@ -87,6 +87,22 @@ func _ready() -> void:
 	visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
+	if InputMap.has_action("open_grimoire") and event.is_action_pressed("open_grimoire"):
+		toggle()
+		get_viewport().set_input_as_handled()
+		return
+	if visible and event.is_action_pressed("ui_cancel"):
+		close()
+		get_viewport().set_input_as_handled()
+		return
+	if visible and InputMap.has_action("ability_prev") and event.is_action_pressed("ability_prev"):
+		_switch_tab((_active_tab - 1 + TABS.size()) % TABS.size())
+		get_viewport().set_input_as_handled()
+		return
+	if visible and InputMap.has_action("ability_next") and event.is_action_pressed("ability_next"):
+		_switch_tab((_active_tab + 1) % TABS.size())
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_J:
 			toggle()

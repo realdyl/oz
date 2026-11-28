@@ -1157,6 +1157,15 @@ func _load_hud_portrait(res_path: String) -> Texture2D:
 	return null
 
 func _unhandled_input(event: InputEvent) -> void:
+	if InputMap.has_action("toggle_spectacles") and event.is_action_pressed("toggle_spectacles") and not kansas_mode:
+		if _spectacles_overlay:
+			_spectacles_overlay.visible = not _spectacles_overlay.visible
+			var sm_g := get_node_or_null("/root/SaveManager")
+			if sm_g:
+				sm_g.emerald_spectacles_on = _spectacles_overlay.visible
+			show_toast("✦ Locked Green-Tinted Spectacles: ON (Illusions Revealed)" if _spectacles_overlay.visible else "Green-Tinted Spectacles removed.", 2.6)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_Q:
 			_toggle_quick_wheel()

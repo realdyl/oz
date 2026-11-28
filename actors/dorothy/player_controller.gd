@@ -225,6 +225,10 @@ func _ally_fight(delta: float, foe: Node3D) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, friction * delta * move_speed)
 
 func _follow_lead(delta: float) -> void:
+	if Party and Party.has_method("is_dialogue_active") and Party.is_dialogue_active():
+		velocity.x = 0.0
+		velocity.z = 0.0
+		return
 	follow_target = Party.follow_body()
 	if follow_target == null or follow_target == self:
 		velocity.x = move_toward(velocity.x, 0.0, friction * delta * move_speed)
@@ -237,8 +241,9 @@ func _follow_lead(delta: float) -> void:
 		var dir := to / dist
 		var steered: Vector3 = Locomotion.steer(self, dir)
 		if steered.length() > 0.05:
-			velocity.x = steered.x * move_speed * 0.95
-			velocity.z = steered.z * move_speed * 0.95
+			var gait_mult := 1.85 if Locomotion.is_party_running() else 0.92
+			velocity.x = steered.x * move_speed * gait_mult
+			velocity.z = steered.z * move_speed * gait_mult
 			visual.rotation.y = lerp_angle(visual.rotation.y, atan2(-steered.x, -steered.z), 10.0 * delta)
 			Locomotion.try_step(self, steered, step_height)
 		else:

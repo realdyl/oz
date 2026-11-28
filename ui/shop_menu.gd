@@ -90,6 +90,30 @@ func _process(delta: float) -> void:
 			TotoCompanion.animate_parts(_toto_preview_parts, 0.0, _toto_preview_t, 0.0, 0.0, 0.0, 0.0)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if InputMap.has_action("open_shop") and event.is_action_pressed("open_shop"):
+		toggle()
+		get_viewport().set_input_as_handled()
+		return
+	if visible and event.is_action_pressed("ui_cancel"):
+		close()
+		get_viewport().set_input_as_handled()
+		return
+	if visible and InputMap.has_action("ability_prev") and event.is_action_pressed("ability_prev"):
+		var tab_ids: Array = CHAR_TITLES.keys()
+		var idx := tab_ids.find(_active_char)
+		_active_char = str(tab_ids[(idx - 1 + tab_ids.size()) % tab_ids.size()])
+		_selected_item_id = ""
+		_refresh()
+		get_viewport().set_input_as_handled()
+		return
+	if visible and InputMap.has_action("ability_next") and event.is_action_pressed("ability_next"):
+		var tab_ids: Array = CHAR_TITLES.keys()
+		var idx := tab_ids.find(_active_char)
+		_active_char = str(tab_ids[(idx + 1) % tab_ids.size()])
+		_selected_item_id = ""
+		_refresh()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_B:
 			toggle()

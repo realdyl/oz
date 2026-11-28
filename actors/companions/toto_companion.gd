@@ -401,6 +401,23 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		elif kc == KEY_C and _armament_cd <= 0.0:
 			_use_toto_armament()
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not leading:
+		return
+	if InputMap.has_action("ability_prev") and event.is_action_pressed("ability_prev"):
+		get_viewport().set_input_as_handled()
+		_armament_idx = (_armament_idx + TOTO_ARMS.size() - 1) % TOTO_ARMS.size()
+		var h1 := get_tree().get_first_node_in_group("hud")
+		if h1 and h1.has_method("set_active_armament"): h1.call("set_active_armament", TOTO_ARMS[_armament_idx])
+	elif InputMap.has_action("ability_next") and event.is_action_pressed("ability_next"):
+		get_viewport().set_input_as_handled()
+		_armament_idx = (_armament_idx + 1) % TOTO_ARMS.size()
+		var h2 := get_tree().get_first_node_in_group("hud")
+		if h2 and h2.has_method("set_active_armament"): h2.call("set_active_armament", TOTO_ARMS[_armament_idx])
+	elif InputMap.has_action("ability_cast") and event.is_action_pressed("ability_cast") and _armament_cd <= 0.0:
+		get_viewport().set_input_as_handled()
+		_use_toto_armament()
+
 func _use_toto_armament() -> void:
 	_armament_cd = 0.85
 	play_bark()
@@ -536,7 +553,9 @@ func _physics_process(delta: float) -> void:
 				global_position = target_pos
 			elif dist > 0.45:
 				var dir := to / dist
-				spd = clampf(dist * 2.8, 1.8, 6.4)
+				var loco_f := get_node_or_null("/root/Locomotion")
+				var party_running := loco_f != null and loco_f.has_method("is_party_running") and bool(loco_f.call("is_party_running"))
+				spd = clampf(dist * 3.8, 7.6, 11.5) if party_running else clampf(dist * 2.2, 2.2, 4.8)
 				global_position += dir * spd * delta
 				global_position.y = lerpf(global_position.y, target_body.global_position.y, clampf(8.0 * delta, 0.0, 1.0))
 				if vis:

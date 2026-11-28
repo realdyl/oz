@@ -175,8 +175,9 @@ func _follow(delta: float) -> void:
 		var dir := to / dist
 		var steered: Vector3 = Locomotion.steer(self, dir)
 		if steered.length() > 0.05:
-			velocity.x = steered.x * move_speed * 0.85
-			velocity.z = steered.z * move_speed * 0.85
+			var gait_mult := 1.85 if Locomotion.is_party_running() else 0.88
+			velocity.x = steered.x * move_speed * gait_mult
+			velocity.z = steered.z * move_speed * gait_mult
 			visual.rotation.y = lerp_angle(visual.rotation.y, atan2(-steered.x, -steered.z), 6.0 * delta)
 			_try_step(steered)
 		else:

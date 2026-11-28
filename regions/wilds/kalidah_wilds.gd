@@ -120,7 +120,7 @@ func _process(delta: float) -> void:
 			p_cam.call("exit_dialogue_shot")
 		_set_beat(Beat.KALIDAH_AMBUSH)
 
-	var near_brink := actor.global_position.distance_to(CHASM1_BRINK) < 4.5
+	var near_brink := actor.global_position.distance_to(CHASM1_BRINK) < 5.0 or (beat == Beat.CHASM_COUNSEL and _counsel_idx > 0 and not _counsel_done)
 	var near_pine := not _pine_felled and actor.global_position.distance_to(PINE_POS) < 4.5
 	var near_gate := actor.global_position.distance_to(POPPY_GATE) < 4.8
 

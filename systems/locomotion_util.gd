@@ -43,10 +43,13 @@ func _register_gamepad_bindings() -> void:
 	_add_joy_btn("switch_next", JOY_BUTTON_DPAD_RIGHT)
 	_ensure_action("switch_prev")
 	_add_joy_btn("switch_prev", JOY_BUTTON_DPAD_LEFT)
-	# Menus & Utility -> Start (Pause), D-Pad Up (Shop), D-Pad Down (Grimoire), Select/Back (Green Spectacles), L3 (Sprint Toggle)
+	# Menus & Utility -> Start/Options/+ (Pause), D-Pad Up (Shop), D-Pad Down (Grimoire), Select/View/- (Green Spectacles), L3 (Sprint Toggle), L2/LT/ZL (Sprint Hold)
 	_add_joy_btn("ui_cancel", JOY_BUTTON_START)
+	_add_joy_btn("ui_accept", JOY_BUTTON_A)
 	_ensure_action("sprint_toggle")
 	_add_joy_btn("sprint_toggle", JOY_BUTTON_LEFT_STICK)
+	_ensure_action("sprint_hold")
+	_add_joy_axis("sprint_hold", JOY_AXIS_TRIGGER_LEFT, 1.0)
 	_ensure_action("open_shop")
 	_add_joy_btn("open_shop", JOY_BUTTON_DPAD_UP)
 	_ensure_action("open_grimoire")
@@ -96,7 +99,25 @@ func _process(_delta: float) -> void:
 			double_tap_sprinting = false
 
 func is_sprinting() -> bool:
-	return double_tap_sprinting or Input.is_action_pressed("blink") or Input.is_key_pressed(KEY_SHIFT)
+	var l2_held := InputMap.has_action("sprint_hold") and Input.is_action_pressed("sprint_hold")
+	return double_tap_sprinting or l2_held or Input.is_action_pressed("blink") or Input.is_key_pressed(KEY_SHIFT)
+
+## True whenever the active Lead character is actively running/sprinting (via 4-way double-tap,
+## Shift, PS5/Xbox/Switch L3 toggle, or L2/LT/ZL hold) so ALL following party members match gait!
+func is_party_running() -> bool:
+	if not is_sprinting():
+		return false
+	var mv := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+	if mv.length() >= 0.08:
+		return true
+	var party := get_node_or_null("/root/Party")
+	if party and party.has_method("leader_body"):
+		var lb = party.call("leader_body")
+		if lb is CharacterBody3D and is_instance_valid(lb):
+			var hv := Vector2((lb as CharacterBody3D).velocity.x, (lb as CharacterBody3D).velocity.z).length()
+			if hv > 5.8:
+				return true
+	return false
 
 func try_step(body: CharacterBody3D, dir: Vector3, step_height: float = DEFAULT_STEP) -> bool:
 	if body == null or not body.is_on_floor() or dir.length() < 0.05:

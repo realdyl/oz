@@ -115,7 +115,7 @@ func _process(delta: float) -> void:
 			p_cam.call("exit_dialogue_shot")
 		_set_beat(Beat.SPIDER_GLADE)
 
-	var near_princess := china_princess != null and actor.global_position.distance_to(PRINCESS_POS) < 4.2
+	var near_princess := china_princess != null and (actor.global_position.distance_to(PRINCESS_POS) < 4.8 or (_princess_idx > 0 and not _princess_done))
 	var near_gate := actor.global_position.distance_to(GLINDA_GATE) < 4.8
 
 	if Input.is_action_just_pressed("interact"):
