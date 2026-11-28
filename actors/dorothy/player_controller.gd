@@ -713,7 +713,11 @@ func _animate_visual(delta: float) -> void:
 	visual.rotation.z = lerp_angle(visual.rotation.z, bank_target, 10.0 * delta)
 	visual.scale = visual.scale.lerp(Vector3.ONE, 10.0 * delta)
 	if Input.is_action_just_pressed("interact") and body and body.has_method("play_interact"):
-		body.call("play_interact")
+		var in_dlg: bool = Party != null and Party.has_method("is_dialogue_active") and Party.is_dialogue_active()
+		var dui_p := get_node_or_null("/root/DialogueUI")
+		var dlg_vis: bool = dui_p != null and bool(dui_p.get("visible"))
+		if not in_dlg and not dlg_vis:
+			body.call("play_interact")
 	if body:
 		if body.has_method("set_airborne"):
 			body.call("set_airborne", velocity.y, is_on_floor(), turn_vel)

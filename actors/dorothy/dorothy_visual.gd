@@ -456,9 +456,14 @@ func _apply_pose(delta: float = 0.016) -> void:
 		_head.rotation.z = sin(_idle_t * 0.72) * 0.03 * still_blend
 
 	if _interact_t > 0.0:
-		var iu := sin((1.0 - _interact_t / INTERACT_DUR) * PI)
-		_arm_r.rotation.x = -1.18 * iu
-		_set_forearm(_arm_r, -0.36 * iu)
+		var party_dlg := get_node_or_null("/root/Party")
+		if party_dlg and party_dlg.has_method("is_dialogue_active") and bool(party_dlg.call("is_dialogue_active")):
+			_interact_t = 0.0
+		else:
+			var iu := sin((1.0 - _interact_t / INTERACT_DUR) * PI)
+			# Positive X rotation swings hanging arm FORWARD (-Z) for a natural pickup/door reach!
+			_arm_r.rotation.x = 0.82 * iu
+			_set_forearm(_arm_r, 0.42 * iu)
 
 	_update_secondary_physics(delta, _speed_amt)
 

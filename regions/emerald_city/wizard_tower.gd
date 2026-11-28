@@ -84,7 +84,7 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F9:
-			_go_glinda("The hourglass turns — Glinda's court…")
+			_go_glinda("The hourglass turns — south toward the Fighting Trees & Dainty China Country…")
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_F8:
 			_enter_hall(true)
@@ -504,7 +504,7 @@ func _set_beat(next: Beat) -> void:
 	match beat:
 		Beat.APPROACH:
 			hud.set_objective("Yellow Brick Road — walk to the Emerald City gates.")
-			hud.set_prompt("Green glass towers ahead · F8 skip into hall · F9 → Glinda (L5)")
+			hud.set_prompt("Green glass towers ahead · F8 skip into hall · F9 → Fighting Trees & China Country")
 		Beat.GATES:
 			hud.set_objective("Emerald City gates — E to pass the arch onto the palace approach.")
 			hud.set_prompt("E  —  Pass the Emerald gates")
@@ -531,8 +531,8 @@ func _set_beat(next: Beat) -> void:
 						wizard_head.visible = false
 				)
 		Beat.CHOICE:
-			hud.set_objective("The Wizard is only a man. E — take the Yellow Brick Road south to Glinda.")
-			hud.set_prompt("E  —  \"I want to go home\" → Glinda / Road Home (L5)")
+			hud.set_objective("The Wizard is only a man. E — take the Southward Road through the Fighting Trees & Dainty China Country toward Glinda.")
+			hud.set_prompt("E  —  \"I want to go home\" → Fighting Trees & Dainty China Country (Ch. XVIII–XXI)")
 			_projection_dismissed = true
 			if wizard_head:
 				wizard_head.visible = false
@@ -552,12 +552,12 @@ func _set_beat(next: Beat) -> void:
 				wtw.tween_property(wizard_body, "global_position:z", -52.8, 0.95).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			_say("Wizard: \"Pay no attention— I'm a humbug… just a little man from Omaha. Please don't tell anyone.\"")
 		Beat.DONE:
-			hud.set_objective("FINAL STEP (L4): Hourglass turns — Yellow Brick Road to Glinda's court (L5).")
-			hud.set_prompt("Curtain falls. The road continues south…")
+			hud.set_objective("FINAL STEP (L5): Hourglass turns — Southward Road to the Fighting Trees & Dainty China Country.")
+			hud.set_prompt("Curtain falls. The road continues south toward Glinda…")
 			var dui := get_node_or_null("/root/DialogueUI")
 			if dui and dui.has_method("clear"):
 				dui.clear()
-			_go_glinda("The curtain falls — the hourglass turns toward the South…")
+			_go_glinda("The curtain falls — the hourglass turns south through the Fighting Trees & Dainty China Country…")
 
 func _ensure_compass() -> void:
 	compass = Label.new()
@@ -594,7 +594,7 @@ func _update_compass() -> void:
 			target = curtain.global_position if curtain else throne_pos
 			label = "Curtain (end-gate)"
 		Beat.DONE:
-			compass.text = "YBR → Glinda (L5)"
+			compass.text = "South Road → Fighting Trees & China Country"
 			return
 	var dist := actor.global_position.distance_to(target)
 	compass.text = "%s  ·  %.0fm" % [label, dist]
@@ -614,7 +614,7 @@ func _update_prompt() -> void:
 	elif beat == Beat.CURTAIN and _near_curtain:
 		hud.set_prompt("E  —  Pull the curtain (level end-gate)")
 	elif beat == Beat.CHOICE:
-		hud.set_prompt("E  —  Choose the road home → Glinda (L5)")
+		hud.set_prompt("E  —  Take the Southward Road → Fighting Trees & China Country (Ch. XVIII)")
 	else:
 		var w := get_node_or_null("/root/Whimsy")
 		if w and w.has_method("prompt_if_near"):

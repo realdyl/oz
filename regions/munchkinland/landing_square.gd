@@ -1712,16 +1712,16 @@ func _set_beat(next: Beat) -> void:
 			if marshal == null:
 				_spawn_marshal()
 		Beat.OPEN_ROAD:
-			hud.set_objective("FINAL STEP (L2): Keep following the Yellow Brick Road SOUTH to the glowing gate — E → Poppy Field (then West).")
-			hud.set_prompt("End-gate: YBR south · E on yellow pad · F10 Poppies · F11 Emerald skip")
+			hud.set_objective("FINAL STEP (L2): Follow the Yellow Brick Road SOUTH to the glowing gate — E → The Kalidah Wilds & Great Chasms (Ch. VII).")
+			hud.set_prompt("End-gate: YBR south · E on yellow pad · F10 Kalidah Wilds · F11 Emerald skip")
 			if not _open_road_sting_done:
 				_open_road_sting_done = true
 				_ensure_west_road_gate()
-				_add_way_marker(Vector3(0.0, 0.08, 118.0), Color(0.95, 0.8, 0.2), "YBR → POPPIES", _west_gate_pos)
-				_add_way_marker(Vector3(0.0, 0.08, 124.0), Color(0.95, 0.8, 0.2), "YBR → POPPIES", _west_gate_pos)
+				_add_way_marker(Vector3(0.0, 0.08, 118.0), Color(0.95, 0.8, 0.2), "YBR → KALIDAH WILDS", _west_gate_pos)
+				_add_way_marker(Vector3(0.0, 0.08, 124.0), Color(0.95, 0.8, 0.2), "YBR → KALIDAH WILDS", _west_gate_pos)
 				var d := get_node_or_null("/root/DialogueUI")
 				if d and d.has_method("say"):
-					d.say("Narrator", "The Yellow Brick Road opens south. Next come the deadly poppies — then the West. Follow the glowing gate.", true, 5.0)
+					d.say("Narrator", "The Yellow Brick Road opens south into the dark Kalidah Wilds and Great Chasms — beyond them lie the deadly poppies and the Emerald City. Follow the glowing gate.", true, 5.5)
 	_refresh_roster()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1755,8 +1755,8 @@ func _ensure_west_road_gate() -> void:
 	mat.emission_energy_multiplier = 0.85
 	pad.material_override = mat
 	_west_road_gate.add_child(pad)
-	# Ornate gilded Poppy-Road Portal Archway Checkpoint!
-	WorldKit.build_grand_portal_arch(_west_road_gate, Vector3.ZERO, Color(0.95, 0.78, 0.24), "Road to Poppy Field")
+	# Ornate gilded Kalidah-Wilds Portal Archway Checkpoint!
+	WorldKit.build_grand_portal_arch(_west_road_gate, Vector3.ZERO, Color(0.95, 0.78, 0.24), "Road to the Kalidah Wilds")
 	# Tall emissive post so gate reads from far up the road
 	var post := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
