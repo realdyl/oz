@@ -33,6 +33,119 @@ var _dlg_sway_t: float = 0.0
 var active_dialogue_speaker: Node3D = null
 var active_dialogue_listener: Node3D = null
 var _dlg_parted_bodies: Dictionary = {} # Node3D -> Vector3 (saved pre-part position)
+var _dlg_staged_npc: Node3D = null
+var _dlg_staged_party_only: bool = false
+var _dlg_front_dir: Vector3 = Vector3.BACK
+
+func is_dialogue_active() -> bool:
+	return _dlg_active
+
+func _is_party_member(n: Node3D) -> bool:
+	if n == null or not is_instance_valid(n):
+		return false
+	for b in _members.values():
+		if b == n:
+			return true
+	return false
+
+func _face_node_toward(node: Node3D, target_pos: Vector3) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var to := target_pos - node.global_position
+	to.y = 0.0
+	if to.length() < 0.08:
+		return
+	var yaw := atan2(-to.x, -to.z)
+	var vis := node.get_node_or_null("Visual") as Node3D
+	if vis:
+		vis.rotation.y = yaw
+	if "_yaw" in node:
+		node.set("_yaw", yaw)
+
+func _collect_stageable_party() -> Array[Node3D]:
+	var order: Array[StringName] = [ID_DOROTHY, ID_TOTO, ID_SCARECROW, ID_TINMAN, ID_LION]
+	var out: Array[Node3D] = []
+	for id_k in order:
+		if not _members.has(id_k):
+			continue
+		var m := _members[id_k] as Node3D
+		if m == null or not is_instance_valid(m) or not m.visible:
+			continue
+		if not _present.get(id_k, false):
+			continue
+		if "parked" in m and bool(m.get("parked")):
+			continue
+		if "rusted" in m and bool(m.get("rusted")):
+			continue
+		if "bound_on_pole" in m and bool(m.get("bound_on_pole")):
+			continue
+		if "hiding" in m and bool(m.get("hiding")):
+			continue
+		out.append(m)
+	return out
+
+## Stages ALL active playable characters into a clean, well-spaced semicircular arc
+## IN FRONT of the NPC they are conversing with (never behind an NPC like Glinda),
+## so every Spyro dialogue camera pan frames the speaking character unobstructed.
+func _stage_party_for_dialogue(npc_node: Node3D) -> void:
+	var party_list := _collect_stageable_party()
+	if party_list.is_empty():
+		return
+	var lead := leader_body()
+	var base_y: float = lead.global_position.y if (lead and is_instance_valid(lead)) else party_list[0].global_position.y
+
+	if npc_node != null and is_instance_valid(npc_node):
+		var npc_pos := npc_node.global_position
+		# Use the NPC's true forward-facing direction (-global_basis.z) so the party is
+		# ALWAYS staged in front of the NPC's face — never behind Glinda's throne or a porch wall!
+		var n_fwd := -npc_node.global_basis.z
+		n_fwd.y = 0.0
+		var front_dir := Vector3.BACK
+		if n_fwd.length() > 0.05:
+			front_dir = n_fwd.normalized()
+		else:
+			var approach := (lead.global_position - npc_pos) if (lead and is_instance_valid(lead)) else (party_list[0].global_position - npc_pos)
+			approach.y = 0.0
+			front_dir = approach.normalized() if approach.length() > 0.25 else Vector3.BACK
+		_dlg_front_dir = front_dir
+
+		var n_name := npc_node.name.to_lower()
+		var arc_radius := 5.6 if (n_name.contains("wizard") or n_name.contains("projection")) else 4.25
+		var count := party_list.size()
+		var span_deg := minf(104.0, float(maxi(count - 1, 0)) * 28.0)
+
+		for i in range(count):
+			var m := party_list[i]
+			var t := (float(i) / float(count - 1) - 0.5) if count > 1 else 0.0
+			var ang := deg_to_rad(t * span_deg)
+			var offset := front_dir.rotated(Vector3.UP, ang) * arc_radius
+			var spot := Vector3(npc_pos.x + offset.x, base_y, npc_pos.z + offset.z)
+			m.global_position = spot
+			if m is CharacterBody3D:
+				(m as CharacterBody3D).velocity = Vector3.ZERO
+			_face_node_toward(m, npc_pos)
+		_face_node_toward(npc_node, npc_pos + front_dir * arc_radius)
+		_dlg_staged_npc = npc_node
+		_dlg_staged_party_only = false
+	else:
+		# Party-only counsel (e.g. Kalidah Wilds chasm): form an open semicircle facing inward
+		var center := Vector3.ZERO
+		for m in party_list:
+			center += m.global_position
+		center /= float(party_list.size())
+		center.y = base_y
+		var count := party_list.size()
+		var radius := 2.45
+		for i in range(count):
+			var m := party_list[i]
+			var ang := deg_to_rad(-75.0 + (150.0 * float(i) / float(maxi(count - 1, 1))))
+			var offset := Vector3(sin(ang), 0.0, cos(ang)) * radius
+			m.global_position = Vector3(center.x + offset.x, base_y, center.z + offset.z)
+			if m is CharacterBody3D:
+				(m as CharacterBody3D).velocity = Vector3.ZERO
+			_face_node_toward(m, center)
+		_dlg_staged_npc = null
+		_dlg_staged_party_only = true
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -48,7 +161,7 @@ func reset_party() -> void:
 	last_fail = ""
 	exit_dialogue_shot()
 
-## Spyro-style cinematic shot / reverse-shot dialogue camera (ZERO companion occlusion!)
+## Spyro-style cinematic shot / reverse-shot dialogue camera (ZERO companion or NPC occlusion!)
 func enter_dialogue_shot(speaker_node: Node3D, listener_node: Node3D, is_reverse: bool = false) -> void:
 	if DisplayServer.get_name() in ["headless", "Dummy"]:
 		return
@@ -60,59 +173,55 @@ func enter_dialogue_shot(speaker_node: Node3D, listener_node: Node3D, is_reverse
 	active_dialogue_speaker = speaker_node
 	active_dialogue_listener = listener_node
 
+	# Determine whether the party is speaking with an NPC (Glinda, Locasta, Wizard, etc.)
+	var npc_node: Node3D = null
+	if not _is_party_member(speaker_node):
+		npc_node = speaker_node
+	elif listener_node != null and is_instance_valid(listener_node) and not _is_party_member(listener_node):
+		npc_node = listener_node
+
+	# Stage all active playable characters cleanly IN FRONT of the NPC on conversation entry
+	if npc_node != null:
+		if _dlg_staged_npc != npc_node or not _dlg_active:
+			_stage_party_for_dialogue(npc_node)
+	elif not _dlg_staged_party_only or not _dlg_active:
+		_stage_party_for_dialogue(null)
+
 	var sp := speaker_node.global_position
-	var lp := listener_node.global_position if (listener_node and is_instance_valid(listener_node)) else (sp + Vector3(0, 0, 2.6))
-	var axis := sp - lp
-	axis.y = 0.0
-	var dist := axis.length()
-	var dir := axis.normalized() if dist > 0.15 else Vector3.FORWARD
-	var perp := Vector3(-dir.z, 0.0, dir.x)
-	var side := perp * (-1.0 if is_reverse else 1.0)
+	var lp := listener_node.global_position if (listener_node and is_instance_valid(listener_node)) else (sp + _dlg_front_dir * 3.5)
+	var to_listener := lp - sp
+	to_listener.y = 0.0
+	var dist := to_listener.length()
+	var fwd := to_listener.normalized() if dist > 0.15 else _dlg_front_dir
+	var right := Vector3(-fwd.z, 0.0, fwd.x)
+	var side := right * (1.0 if is_reverse else -1.0)
 
-	# Tight unobstructed Spyro medium-close framing INSIDE the conversation circle (1.85m from speaker!)
-	# so neither Tin Man, Scarecrow, nor pillars ever stand between lens and speaker!
-	_dlg_target_pos = sp - dir * 1.75 + side * 0.92 + Vector3(0.0, 1.44, 0.0)
-	_dlg_target_pos.y = maxf(_dlg_target_pos.y, sp.y + 1.18)
-	_dlg_target_look = sp + Vector3(0.0, 1.30, 0.0) + side * 0.08
+	# Tailor framing height & lens distance to speaker stature (Toto vs Humanoid vs Giant Wizard)
+	var look_y := 1.32
+	var cam_y := 1.44
+	var desired_dist := 1.85
+	var sp_name := speaker_node.name.to_lower()
+	if speaker_node.is_in_group("toto") or sp_name.contains("toto"):
+		look_y = 0.50
+		cam_y = 0.82
+		desired_dist = 1.45
+	elif sp_name.contains("wizard") or sp_name.contains("projection"):
+		look_y = 2.45
+		cam_y = 2.15
+		desired_dist = 3.20
 
-	# Politely part all non-speaking / non-listening party companions out of the camera frustum!
-	var bystander_idx := 0
-	for id_k in _members.keys():
-		var m_body := _members[id_k] as Node3D
-		if m_body == null or not is_instance_valid(m_body):
-			continue
-		if m_body == speaker_node or m_body == listener_node:
-			continue
-		# Check distance from m_body to camera->speaker sightline
-		var seg := sp - _dlg_target_pos
-		seg.y = 0.0
-		var seg_len := maxf(seg.length(), 0.2)
-		var seg_dir := seg / seg_len
-		var rel := m_body.global_position - _dlg_target_pos
-		rel.y = 0.0
-		var proj := clampf(rel.dot(seg_dir), -0.8, seg_len + 0.8)
-		var closest := _dlg_target_pos + seg_dir * proj
-		var clear_d := Vector2(m_body.global_position.x - closest.x, m_body.global_position.z - closest.z).length()
-		if clear_d < 2.25 or m_body.global_position.distance_to(_dlg_target_pos) < 1.95:
-			if not _dlg_parted_bodies.has(m_body):
-				_dlg_parted_bodies[m_body] = m_body.global_position
-			var flank_sign := -1.0 if (bystander_idx % 2 == 0) else 1.0
-			var safe_spot := sp.lerp(lp, 0.5) + perp * (flank_sign * (2.65 + float(bystander_idx) * 0.45)) - dir * 0.65
-			safe_spot.y = m_body.global_position.y
-			m_body.global_position = safe_spot
-			if m_body is CharacterBody3D:
-				(m_body as CharacterBody3D).velocity = Vector3.ZERO
-		bystander_idx += 1
+	# Place the camera STRICTLY inside the open stage (< 46% of the gap toward listener)
+	# so neither the NPC (behind camera when party talks) nor companions (spread on arc) can ever occlude the shot!
+	var safe_dist := minf(desired_dist, maxf(1.20, dist * 0.46))
+	_dlg_target_pos = sp + fwd * safe_dist + side * 0.58 + Vector3(0.0, cam_y, 0.0)
+	_dlg_target_pos.y = maxf(_dlg_target_pos.y, sp.y + (0.68 if look_y < 0.8 else 1.18))
+	_dlg_target_look = sp + Vector3(0.0, look_y, 0.0) + side * 0.05
 
-	# Gently turn both speaker & listener toward each other for natural eye contact
-	if listener_node and is_instance_valid(listener_node) and dist > 0.2:
-		var lvis := listener_node.get_node_or_null("Visual") as Node3D
-		if lvis:
-			lvis.rotation.y = atan2(-dir.x, -dir.z)
-	if speaker_node and is_instance_valid(speaker_node) and dist > 0.2:
-		var svis := speaker_node.get_node_or_null("Visual") as Node3D
-		if svis:
-			svis.rotation.y = atan2(dir.x, dir.z)
+	# Turn speaker & listener toward each other for natural eye contact
+	if dist > 0.2:
+		_face_node_toward(speaker_node, lp)
+		if listener_node and is_instance_valid(listener_node):
+			_face_node_toward(listener_node, sp)
 
 	if _dlg_cam == null or not is_instance_valid(_dlg_cam):
 		var vp := get_viewport()
@@ -139,6 +248,8 @@ func exit_dialogue_shot() -> void:
 	active_dialogue_speaker = null
 	active_dialogue_listener = null
 	_dlg_parted_bodies.clear()
+	_dlg_staged_npc = null
+	_dlg_staged_party_only = false
 	if _dlg_prev_cam and is_instance_valid(_dlg_prev_cam):
 		_dlg_prev_cam.current = true
 	_dlg_prev_cam = null

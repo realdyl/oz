@@ -123,6 +123,10 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 func _ally_or_follow(delta: float) -> void:
+	if Party and Party.has_method("is_dialogue_active") and Party.is_dialogue_active():
+		velocity.x = 0.0
+		velocity.z = 0.0
+		return
 	if not calmed:
 		_follow(delta)
 		return

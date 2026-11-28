@@ -515,27 +515,32 @@ func _physics_process(delta: float) -> void:
 			_do_bark()
 	else:
 		var party := get_node_or_null("/root/Party")
-		var target_body: Node3D = party.call("follow_body") as Node3D if (party and party.has_method("follow_body")) else null
-		if target_body == null or target_body == self:
-			target_body = get_tree().get_first_node_in_group("player") as Node3D
-		if target_body == null or not is_instance_valid(target_body):
-			return
-		var parked := bool(target_body.get("parked")) if "parked" in target_body else false
-		var target_pos := target_body.global_position + _follow_offset
-		if parked:
-			target_pos = target_body.global_position + Vector3(0.75, 0.0, 0.45)
-		var to := target_pos - global_position
-		to.y = 0.0
-		var dist := to.length()
-		if dist > 18.0:
-			global_position = target_pos
-		elif dist > 0.45:
-			var dir := to / dist
-			spd = clampf(dist * 2.8, 1.8, 6.4)
-			global_position += dir * spd * delta
-			global_position.y = lerpf(global_position.y, target_body.global_position.y, clampf(8.0 * delta, 0.0, 1.0))
-			if vis:
-				vis.rotation.y = lerp_angle(vis.rotation.y, atan2(-dir.x, -dir.z), 10.0 * delta)
+		if party and party.has_method("is_dialogue_active") and party.call("is_dialogue_active"):
+			velocity.x = 0.0
+			velocity.z = 0.0
+			spd = 0.0
+		else:
+			var target_body: Node3D = party.call("follow_body") as Node3D if (party and party.has_method("follow_body")) else null
+			if target_body == null or target_body == self:
+				target_body = get_tree().get_first_node_in_group("player") as Node3D
+			if target_body == null or not is_instance_valid(target_body):
+				return
+			var parked := bool(target_body.get("parked")) if "parked" in target_body else false
+			var target_pos := target_body.global_position + _follow_offset
+			if parked:
+				target_pos = target_body.global_position + Vector3(0.75, 0.0, 0.45)
+			var to := target_pos - global_position
+			to.y = 0.0
+			var dist := to.length()
+			if dist > 18.0:
+				global_position = target_pos
+			elif dist > 0.45:
+				var dir := to / dist
+				spd = clampf(dist * 2.8, 1.8, 6.4)
+				global_position += dir * spd * delta
+				global_position.y = lerpf(global_position.y, target_body.global_position.y, clampf(8.0 * delta, 0.0, 1.0))
+				if vis:
+					vis.rotation.y = lerp_angle(vis.rotation.y, atan2(-dir.x, -dir.z), 10.0 * delta)
 
 	if vis:
 		var yaw_d := angle_difference(_prev_vis_yaw, vis.rotation.y)
