@@ -377,7 +377,7 @@ func _resolve_speaker_3d(speaker: String) -> Node3D:
 				var found := scene.find_child(str(pair[1]), true, false) as Node3D
 				if found:
 					return found
-	if party and "active_dialogue_speaker" in party and party.active_dialogue_speaker is Node3D:
+	if party and "active_dialogue_speaker" in party and party.active_dialogue_speaker is Node3D and is_instance_valid(party.active_dialogue_speaker):
 		return party.active_dialogue_speaker as Node3D
 	return null
 

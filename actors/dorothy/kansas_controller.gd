@@ -130,9 +130,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y = -0.5
 
-	if input_locked or stunned > 0.0:
-		velocity.x = move_toward(velocity.x, 0.0, friction * delta * move_speed)
-		velocity.z = move_toward(velocity.z, 0.0, friction * delta * move_speed)
+	var dlg_frozen: bool = Party != null and Party.has_method("is_dialogue_active") and Party.is_dialogue_active()
+	if input_locked or stunned > 0.0 or dlg_frozen:
+		velocity.x = 0.0 if dlg_frozen else move_toward(velocity.x, 0.0, friction * delta * move_speed)
+		velocity.z = 0.0 if dlg_frozen else move_toward(velocity.z, 0.0, friction * delta * move_speed)
 		_anim(delta)
 		move_and_slide()
 		return

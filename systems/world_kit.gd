@@ -3330,28 +3330,25 @@ static func build_hot_air_balloon(parent: Node3D, pos: Vector3, monochrome: bool
 	var flame_c := Color(0.92, 0.92, 0.96) if monochrome else Color(1.0, 0.68, 0.22)
 	var flame_m := _mat(flame_c, 0.10, 0.0, flame_c, 0.95 if monochrome else 2.8)
 
-	# 1. Upper Crown Envelope + Tapered Lower Silk Throat + Brass Apex Valve
-	_mi(root, _sph(2.35, 4.55, 24), silk_a, Vector3(0, 2.35, 0))
-	_mi(root, _cyl(2.12, 0.86, 2.05, 24), silk_b, Vector3(0, 0.42, 0))
-	_mi(root, _cyl(0.86, 0.62, 0.55, 20), velvet, Vector3(0, -0.78, 0))
-	_mi(root, _cyl(0.38, 0.56, 0.22, 16), brass, Vector3(0, 4.65, 0))
-	_mi(root, _sph(0.16, 0.34, 12), brass, Vector3(0, 4.86, 0))
+	# 1. Smooth Classic Teardrop Victorian Silk Envelope + Brass Apex Valve (Zero Spikes!)
+	_mi(root, _sph(2.38, 4.55, 32), silk_a, Vector3(0, 2.38, 0))
+	_mi(root, _cyl(2.14, 0.92, 2.02, 32), silk_b, Vector3(0, 0.44, 0))
+	_mi(root, _cyl(0.92, 0.62, 0.56, 24), velvet, Vector3(0, -0.78, 0))
+	_mi(root, _cyl(0.36, 0.52, 0.18, 20), brass, Vector3(0, 4.62, 0))
+	_mi(root, _sph(0.14, 0.28, 14), brass, Vector3(0, 4.78, 0))
 
-	# 2. 16 Sculpted Longitudinal Fluted Gore Ribs + Alternating Cream/Emerald Panels & Tassels
-	for gi in range(16):
-		var a := float(gi) / 16.0 * TAU
+	# 2. Flush Sculpted Meridian Piping & Subtle Equator Trim (No Protruding Spikes!)
+	for gi in range(12):
+		var a := float(gi) / 12.0 * TAU
 		var ca := cos(a)
 		var sa := sin(a)
-		var gore_m: Material = silk_b if (gi % 2 == 0) else velvet
-		# Curved gore seam rib hugging the spherical crown
 		var rib_piv := Node3D.new()
 		rib_piv.rotation.y = -a
 		root.add_child(rib_piv)
-		_mi(rib_piv, _sph(0.34, 4.48, 14), gore_m, Vector3(2.16, 2.35, 0), Vector3.ZERO, Vector3(0.42, 1.0, 0.78))
-		_mi(rib_piv, _cyl(0.032, 0.032, 2.10, 8), brass, Vector3(1.48, 0.42, 0), Vector3(0, 0, -31.0))
-		# Scalloped Equator Bunting Swag + Hanging Gold Silk Tassel
-		_mi(root, _torus(0.24, 0.30, 12), velvet if (gi % 2 == 0) else brass, Vector3(ca * 2.32, 2.15, sa * 2.32), Vector3(0, rad_to_deg(-a) + 90.0, 180.0), Vector3(1.0, 0.65, 0.45))
-		_mi(root, _cyl(0.018, 0.055, 0.26, 8), brass, Vector3(ca * 2.36, 1.88, sa * 2.36))
+		# Slim flush lower-throat silk-rope seam hugging the tapered cone cleanly
+		_mi(rib_piv, _cyl(0.022, 0.022, 2.04, 8), brass, Vector3(1.50, 0.44, 0), Vector3(0, 0, -30.5))
+		# Delicate small gold silk tassel neatly under the equator band
+		_mi(root, _cyl(0.015, 0.042, 0.18, 8), brass, Vector3(ca * 2.38, 1.98, sa * 2.38))
 
 	# 3. Horizontal Gilded Meridian Bands + 4 Cardinal Brass Crest Escutcheons
 	_mi(root, _torus(2.33, 2.41, 28), brass, Vector3(0, 2.35, 0))

@@ -10,6 +10,16 @@ const OzThemeFactory := preload("res://ui/theme/oz_theme_factory.gd")
 
 class HourglassCanvas extends Control:
 	var stream_phase: float = 0.0
+	var pour_progress: float = 0.0 # 0.0 = top full -> 1.0 = bottom full (resets on 180 deg flip!)
+	var pouring_now: bool = true
+
+	func _bulb_half_width(dist_from_waist: float) -> float:
+		var u := clampf((dist_from_waist - 6.0) / 88.0, 0.0, 1.0)
+		if u < 0.35:
+			return lerpf(6.0, 32.0, u / 0.35)
+		elif u < 0.72:
+			return lerpf(32.0, 46.0, (u - 0.35) / 0.37)
+		return lerpf(46.0, 48.0, (u - 0.72) / 0.28)
 
 	func _draw() -> void:
 		var cx := size.x * 0.5
@@ -67,36 +77,67 @@ class HourglassCanvas extends Control:
 		draw_line(Vector2(cx + 32, cy - 78), Vector2(cx + 18, cy - 34), Color(0.55, 1.0, 0.85, 0.30), 1.5, true)
 		draw_line(Vector2(cx - 17, cy + 26), Vector2(cx - 38, cy + 82), Color(1, 1, 1, 0.36), 2.2, true)
 
-		# 3. Luminous Liquid-Gold Starlight Sand + 24 Animated Sparkling Falling Grains + Waist Vortex!
+		# 3. Natural Pouring Starlight Sand (Top Bulb Drains -> Thin Waist Stream -> Bottom Mound Fills!)
 		var sand_col := Color(0.96, 0.76, 0.28, 0.94)
 		var sand_hi := Color(1.0, 0.94, 0.66, 0.98)
+		var sand_deep := Color(0.82, 0.58, 0.16, 0.96)
+		var p := clampf(pour_progress, 0.0, 1.0)
+
+		# Upper draining sand level (shrinks smoothly from y = -74 down toward waist y = -10 with funnel dimple!)
+		var top_fill := clampf(1.0 - p * 0.92, 0.06, 0.96)
+		var top_dist := lerpf(11.0, 78.0, top_fill)
+		var top_y := cy - top_dist
+		var top_hw := _bulb_half_width(top_dist) - 3.5
+		var dimple_y := top_y + (5.5 if pouring_now else 0.0)
 		var upper_sand := PackedVector2Array([
-			Vector2(cx - 34, cy - 56),
-			Vector2(cx + 34, cy - 56),
-			Vector2(cx + 5, cy - 9),
-			Vector2(cx - 5, cy - 9),
+			Vector2(cx - top_hw, top_y),
+			Vector2(cx, dimple_y),
+			Vector2(cx + top_hw, top_y),
+			Vector2(cx + 5.0, cy - 8.0),
+			Vector2(cx - 5.0, cy - 8.0),
 		])
 		draw_colored_polygon(upper_sand, sand_col)
-		draw_line(Vector2(cx - 34, cy - 56), Vector2(cx + 34, cy - 56), sand_hi, 2.0, true)
+		draw_polyline(PackedVector2Array([
+			Vector2(cx - top_hw, top_y),
+			Vector2(cx, dimple_y),
+			Vector2(cx + top_hw, top_y),
+		]), sand_hi, 2.0, true)
 
-		# Glowing waist vortex + shimmering golden sand stream
-		draw_circle(Vector2(cx, cy), 8.5 * pulse, Color(1.0, 0.92, 0.56, 0.42))
-		var stream_w := 2.6 + 0.8 * sin(t * 10.0)
-		draw_line(Vector2(cx, cy - 8), Vector2(cx, cy + 88), sand_hi, stream_w, true)
-		for gi in range(24):
-			var frac := fmod(t * 1.45 + float(gi) / 24.0, 1.0)
-			var py := lerpf(cy - 6.0, cy + 86.0, frac)
-			var px := cx + sin(frac * 14.0 + float(gi) * 1.7) * (2.5 + frac * 7.5)
-			var spark_a := sin(frac * PI)
-			draw_circle(Vector2(px, py), 1.4 + 1.2 * spark_a, Color(1.0, 0.94, 0.62, spark_a))
-
+		# Rising conical sand mound in lower bulb (grows from flat base up to peak at y = +28!)
+		var bot_fill := clampf(0.06 + p * 0.90, 0.06, 0.96)
+		var bot_peak_y := lerpf(cy + 88.0, cy + 32.0, bot_fill)
+		var bot_edge_y := lerpf(cy + 92.0, cy + 68.0, bot_fill)
+		var bot_hw := lerpf(16.0, 46.0, clampf(bot_fill * 1.15, 0.0, 1.0))
 		var lower_sand := PackedVector2Array([
-			Vector2(cx, cy + 48),
-			Vector2(cx + 42, cy + 92),
-			Vector2(cx - 42, cy + 92),
+			Vector2(cx, bot_peak_y),
+			Vector2(cx + bot_hw, bot_edge_y),
+			Vector2(cx + 46.0, cy + 92.0),
+			Vector2(cx - 46.0, cy + 92.0),
+			Vector2(cx - bot_hw, bot_edge_y),
 		])
 		draw_colored_polygon(lower_sand, sand_col)
-		draw_line(Vector2(cx, cy + 48), Vector2(cx + 42, cy + 92), sand_hi, 1.6, true)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(cx, bot_peak_y + 10.0),
+			Vector2(cx + bot_hw * 0.85, cy + 92.0),
+			Vector2(cx - bot_hw * 0.85, cy + 92.0),
+		]), sand_deep)
+		draw_polyline(PackedVector2Array([
+			Vector2(cx - bot_hw, bot_edge_y),
+			Vector2(cx, bot_peak_y),
+			Vector2(cx + bot_hw, bot_edge_y),
+		]), sand_hi, 1.8, true)
+
+		# Continuous pouring golden sand stream through the narrow waist (pauses cleanly mid-flip!)
+		if pouring_now and top_fill > 0.08:
+			draw_circle(Vector2(cx, cy), 7.5 * pulse, Color(1.0, 0.92, 0.56, 0.38))
+			var stream_w := 2.4 + 0.65 * sin(t * 12.0)
+			draw_line(Vector2(cx, cy - 8.0), Vector2(cx, bot_peak_y + 2.0), sand_hi, stream_w, true)
+			for gi in range(20):
+				var frac := fmod(t * 1.65 + float(gi) / 20.0, 1.0)
+				var py := lerpf(cy - 4.0, bot_peak_y + 1.0, frac)
+				var px := cx + sin(frac * 10.0 + float(gi) * 1.7) * (1.2 + frac * 2.2)
+				var spark_a := sin(frac * PI)
+				draw_circle(Vector2(px, py), 1.3 + 0.9 * spark_a, Color(1.0, 0.94, 0.62, spark_a))
 
 		# 4. Ornate Filigree Antique-Brass Frame, Spiral Pillars & Emerald-Capped Finials
 		var brass := Color(0.84, 0.66, 0.30, 1.0)
@@ -149,9 +190,22 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not _active or _glass == null:
 		return
-	_spin_deg = fmod(_spin_deg + delta * 120.0, 360.0)
-	_glass.rotation_degrees = _spin_deg
+	# Authentic Hourglass Rhythm: 1.55s upright sand pour (top -> bottom) followed by a smooth 0.65s 180-deg flip!
 	_glass.stream_phase += delta
+	var cycle_len := 2.20
+	var pour_len := 1.55
+	var ct := fmod(_glass.stream_phase, cycle_len)
+	if ct < pour_len:
+		_glass.pouring_now = true
+		_glass.pour_progress = clampf(ct / pour_len, 0.0, 1.0)
+		_spin_deg = 0.0
+	else:
+		_glass.pouring_now = false
+		var flip_u := clampf((ct - pour_len) / (cycle_len - pour_len), 0.0, 1.0)
+		var eased := flip_u * flip_u * (3.0 - 2.0 * flip_u)
+		_spin_deg = eased * 180.0
+		_glass.pour_progress = 1.0
+	_glass.rotation_degrees = _spin_deg
 	_glass.queue_redraw()
 	var pulse := 1.0 + sin(Time.get_ticks_msec() * 0.006) * 0.035
 	_glass.scale = Vector2.ONE * pulse

@@ -73,11 +73,20 @@ func setup(host: Node3D, hud: CanvasLayer, spots: Array, palette: String = "cand
 		_spawn(pos, kind, title)
 
 func try_collect(actor: Node3D) -> bool:
-	if _near == null or not is_instance_valid(_near):
+	var target: Area3D = null
+	if _near != null and is_instance_valid(_near) and _near.get_meta("taken") != true:
+		target = _near
+	elif actor != null and is_instance_valid(actor):
+		var best_d := 2.4
+		for w in get_tree().get_nodes_in_group("whimsies"):
+			if w is Area3D and is_instance_valid(w) and w.get_meta("taken") != true:
+				var d := (w as Area3D).global_position.distance_to(actor.global_position)
+				if d < best_d:
+					best_d = d
+					target = w as Area3D
+	if target == null:
 		return false
-	if _near.get_meta("taken") == true:
-		return false
-	_collect(_near, actor)
+	_collect(target, actor)
 	return true
 
 func prompt_if_near() -> String:
@@ -101,7 +110,7 @@ func _ensure_hud() -> void:
 	_refresh()
 
 func _refresh() -> void:
-	if _label:
+	if _label != null and is_instance_valid(_label):
 		var tier := _blessing_tier()
 		if tier == "":
 			_label.text = "Whimsy  %d / 25" % points
@@ -260,31 +269,34 @@ func smash_collect_near(origin: Vector3, forward: Vector3, max_dist: float, acto
 	return hits.size()
 
 func _collect(area: Area3D, actor: Node3D, strike_mult: int = 1) -> void:
+	if area == null or not is_instance_valid(area):
+		return
 	area.set_meta("taken", true)
 	var kind := str(area.get_meta("kind"))
 	var is_perfumed: bool = (area.get_meta("perfumed", false) == true)
+	var hud_ok := _hud != null and is_instance_valid(_hud)
 	var pts := 5
 	match kind:
 		"bounce":
 			pts = 8
-			if actor is CharacterBody3D:
+			if actor != null and is_instance_valid(actor) and actor is CharacterBody3D:
 				(actor as CharacterBody3D).velocity.y = 9.5
-			if _hud and _hud.has_method("set_prompt"):
+			if hud_ok and _hud.has_method("set_prompt"):
 				_hud.set_prompt("Boing! +%d whimsy" % (pts * strike_mult))
 		"giggle":
 			pts = 6
-			if _hud and _hud.has_method("set_prompt"):
+			if hud_ok and _hud.has_method("set_prompt"):
 				_hud.set_prompt("*giggle* +%d whimsy" % (pts * strike_mult))
 			var d := get_node_or_null("/root/DialogueUI")
 			if d and d.has_method("say"):
 				d.say("Whimsy", "Hee-hee!", true, 1.2)
 		"chime":
 			pts = 7
-			if _hud and _hud.has_method("set_prompt"):
+			if hud_ok and _hud.has_method("set_prompt"):
 				_hud.set_prompt("Ting-a-ling! +%d whimsy" % (pts * strike_mult))
 		"dance":
 			pts = 10
-			if _hud and _hud.has_method("set_prompt"):
+			if hud_ok and _hud.has_method("set_prompt"):
 				_hud.set_prompt("You spin a little. +%d whimsy" % (pts * strike_mult))
 		_:
 			pts = 5
@@ -292,33 +304,38 @@ func _collect(area: Area3D, actor: Node3D, strike_mult: int = 1) -> void:
 		pts *= strike_mult
 	if is_perfumed:
 		pts *= 2
-		if _hud and _hud.has_method("set_prompt"):
+		if hud_ok and _hud.has_method("set_prompt"):
 			_hud.set_prompt("♥ Perfumed Bonus! +%d whimsy (2×!)" % pts)
 	var old_tier := _blessing_tier()
 	points += pts
 	_refresh()
 	_apply_blessing_boons()
 	var new_tier := _blessing_tier()
-	if new_tier != old_tier and new_tier != "" and _hud and _hud.has_method("show_toast"):
+	if new_tier != old_tier and new_tier != "" and hud_ok and _hud.has_method("show_toast"):
 		_hud.call("show_toast", "★ Road's Blessing Unlocked: %s!" % new_tier, 3.4)
 
-	# Interactive 3D pickup celebration instead of popping invisible instantly
+	# Interactive 3D pickup celebration (uniform scale + deferred physics disable so SphereShape3D never faults!)
 	var fx := get_node_or_null("/root/CombatFx")
 	if fx and fx.has_method("ring"):
 		fx.call("ring", area, area.global_position, Color(1.0, 0.86, 0.42), 1.6, 0.42)
 		if fx.has_method("flash_sphere"):
 			fx.call("flash_sphere", area, area.global_position + Vector3(0, 0.5, 0), Color(1.0, 0.90, 0.65), 0.55, 0.25)
 
-	area.monitoring = false
+	area.set_deferred("monitoring", false)
+	for ch in area.get_children():
+		if ch is CollisionShape3D:
+			(ch as CollisionShape3D).set_deferred("disabled", true)
 	if _near == area:
 		_near = null
 	if DisplayServer.get_name() in ["headless", "Dummy"]:
 		area.visible = false
 		return
 	var tw := area.create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(area, "scale", Vector3(1.45, 0.65, 1.45), 0.12)
-	tw.chain().tween_property(area, "position:y", area.position.y + 1.35, 0.35).set_ease(Tween.EASE_OUT)
+	tw.tween_property(area, "scale", Vector3(1.22, 1.22, 1.22), 0.12)
+	tw.tween_property(area, "position:y", area.position.y + 1.35, 0.35).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(area, "rotation:y", area.rotation.y + TAU, 0.35)
-	tw.parallel().tween_property(area, "scale", Vector3(0.05, 0.05, 0.05), 0.35)
-	tw.chain().tween_callback(func(): area.visible = false)
+	tw.parallel().tween_property(area, "scale", Vector3(0.12, 0.12, 0.12), 0.35)
+	tw.tween_callback(func():
+		if is_instance_valid(area):
+			area.visible = false
+	)

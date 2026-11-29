@@ -489,6 +489,15 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 
 	if leading:
+		var party_d := get_node_or_null("/root/Party")
+		if party_d and party_d.has_method("is_dialogue_active") and bool(party_d.call("is_dialogue_active")):
+			velocity.x = 0.0
+			velocity.z = 0.0
+			spd = 0.0
+			move_and_slide()
+			if vis:
+				animate_parts(_parts, 0.0, _wag_t, _bark_anim_t, _flourish_t, _eye_blink_t, 0.0)
+			return
 		if not is_on_floor():
 			velocity.y -= gravity * delta
 		elif velocity.y < 0.0:

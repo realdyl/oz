@@ -262,6 +262,10 @@ func _camera_basis() -> Basis:
 	return global_transform.basis
 
 func _move(delta: float) -> void:
+	if Party and Party.has_method("is_dialogue_active") and Party.is_dialogue_active():
+		velocity.x = 0.0
+		velocity.z = 0.0
+		return
 	# RMB steals WASD/arrows for camera orbit (Party)
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		velocity.x = move_toward(velocity.x, 0.0, friction * delta * move_speed)
