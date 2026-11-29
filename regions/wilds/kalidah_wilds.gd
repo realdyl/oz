@@ -971,7 +971,14 @@ func _build_world() -> void:
 	WorldKit.make_world_badge(self, POPPY_GATE + Vector3(0, 3.4, -1.2), "✦  DEADLY POPPY FIELD  [E]", Color(1.0, 0.56, 0.62), 9.5)
 
 	WorldKit.scatter_swaying_grass(self, Vector3(0, 0, -42), 28.0, 80, 4.5)
-	WorldKit.add_horizon_hills(self, PLAY_BOUND_X + 4.0, PLAY_BOUND_Z + 4.0, Color(0.12, 0.22, 0.15))
+	# Pass include_apron=false so HorizonGroundApron NEVER seals over the two carved-out chasms!
+	# Instead, add 3 segmented outer forest aprons strictly aligned with the 3 plateaus so BOTH
+	# Chasm 1 (z = -31..-19) and Chasm 2 (z = +35..+48) plunge genuinely open underground!
+	WorldKit.add_horizon_hills(self, PLAY_BOUND_X + 4.0, PLAY_BOUND_Z + 4.0, Color(0.12, 0.22, 0.15), false)
+	var apron_col := Color(0.12, 0.22, 0.15).darkened(0.04)
+	_add_box(Vector3(0.0, -0.26, -145.5), Vector3(420.0, 0.32, 229.0), apron_col, "HorizonApronNorth")
+	_add_box(Vector3(0.0, -0.26, 8.0), Vector3(420.0, 0.32, 54.0), apron_col, "HorizonApronMid")
+	_add_box(Vector3(0.0, -0.26, 154.0), Vector3(420.0, 0.32, 212.0), apron_col, "HorizonApronSouth")
 	_add_map_border(PLAY_BOUND_X + 3.0, PLAY_BOUND_Z + 3.0)
 
 	var sun := DirectionalLight3D.new()
