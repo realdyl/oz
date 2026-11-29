@@ -46,6 +46,8 @@ var _counsel_idx: int = 0
 var _counsel_done: bool = false
 var _chasm2_counsel_idx: int = 0
 var _chasm2_counsel_done: bool = false
+var _pine_chops: int = 0
+const PINE_CHOPS_NEEDED := 3
 var _pine_felled: bool = false
 var _pine_pivot: Node3D = null
 var _pine_bridge_body: StaticBody3D = null
@@ -82,10 +84,10 @@ const COUNSEL_LINES := [
 ]
 
 const CHASM2_COUNSEL_LINES := [
-	"Dorothy: \"Another great chasm — and this one has a roaring river far below! It's way too wide even for the Lion to jump.\"",
-	"Scarecrow: \"Look at that towering pine right on the edge of the cliff! If we chop it cleanly, it will fall straight across as a timber bridge.\"",
+	"Dorothy: \"Another great chasm — a deep, dark, gloomy pit! It's far too wide even for the Lion to leap across.\"",
+	"Scarecrow: \"Look at that towering pine right on the edge of the pit! If the Tin Man chops it cleanly, it will fall straight across as a bridge.\"",
 	"Lion: \"My paws won't fell a tree that thick — this is a job for a steady heart and a sharp axe!\"",
-	"Tin Man: \"Stand back, friends! Switch to me [3 / Tab] and press E (or F) at the pine so I can chop our bridge across the gorge!\"",
+	"Tin Man: \"Stand back, friends! Switch to me [3 / Tab] and chop this pine three times (E or F) so I can fell our bridge across the gloomy pit!\"",
 ]
 
 func _enter_tree() -> void:
@@ -181,7 +183,7 @@ func _process(delta: float) -> void:
 				if hud and hud.has_method("show_toast"):
 					hud.call("show_toast", "Switch to the Tin Man [3 / Tab] to chop down the Towering Pine!", 2.8)
 			else:
-				_fell_pine_bridge()
+				_chop_pine_once()
 		elif _pine_felled and near_chasm2_north:
 			_perform_pine_log_crossing(true)
 		elif _pine_felled and near_chasm2_south:
@@ -208,11 +210,11 @@ func _process(delta: float) -> void:
 				hud.set_prompt("Switch to Lion [4 / Tab], then E  —  Leap back north")
 		elif not _pine_felled and (near_chasm2_north or in_chasm2_counsel):
 			if not _chasm2_counsel_done:
-				hud.set_prompt("E  —  Hold council at the River Gorge (%d/%d)" % [_chasm2_counsel_idx + 1, CHASM2_COUNSEL_LINES.size()])
+				hud.set_prompt("E  —  Hold council at the Gloomy Pit (%d/%d)" % [_chasm2_counsel_idx + 1, CHASM2_COUNSEL_LINES.size()])
 			elif cur_lead_id == &"tinman":
-				hud.set_prompt("E / F  —  Chop down the Towering Pine (Tin Man)")
+				hud.set_prompt("E / F  —  Chop the Towering Pine (%d/%d)" % [_pine_chops, PINE_CHOPS_NEEDED])
 			else:
-				hud.set_prompt("Switch to Tin Man [3 / Tab], then E / F  —  Chop down the Towering Pine")
+				hud.set_prompt("Switch to Tin Man [3 / Tab], then E / F  —  Chop the Towering Pine (%d/%d)" % [_pine_chops, PINE_CHOPS_NEEDED])
 		elif _pine_felled and near_chasm2_north:
 			hud.set_prompt("E  —  Walk across the Fallen Pine Log bridge!")
 		elif _pine_felled and near_chasm2_south:
@@ -233,6 +235,8 @@ func _advance_counsel() -> void:
 	var dui := get_node_or_null("/root/DialogueUI")
 	if dui and dui.has_method("say_line"):
 		dui.say_line(line, true)
+	if p_cam and p_cam.has_method("set_dialogue_stage_override"):
+		p_cam.call("set_dialogue_stage_override", Vector3(0.0, 0.08, -37.2), Vector3(0.0, 0.08, -25.0))
 	if p_cam and p_cam.has_method("enter_dialogue_shot") and player and lion:
 		var sp_n: Node3D = player
 		var ls_n: Node3D = lion
@@ -262,6 +266,8 @@ func _advance_chasm2_counsel() -> void:
 	var dui := get_node_or_null("/root/DialogueUI")
 	if dui and dui.has_method("say_line"):
 		dui.say_line(line, true)
+	if p_cam and p_cam.has_method("set_dialogue_stage_override"):
+		p_cam.call("set_dialogue_stage_override", Vector3(0.0, 0.08, 28.8), Vector3(0.0, 0.08, 34.2))
 	if p_cam and p_cam.has_method("enter_dialogue_shot") and player and tinman:
 		var sp_n: Node3D = player
 		var ls_n: Node3D = tinman
@@ -589,7 +595,7 @@ func _perform_pine_log_crossing(going_south: bool = true) -> void:
 	var dui := get_node_or_null("/root/DialogueUI")
 	if dui:
 		if dui.has_method("say"):
-			dui.call("say", "Dorothy", "Single file across the pine trunk — don't look down at the rapids!", true, 2.5)
+			dui.call("say", "Dorothy", "Single file across the pine trunk — don't look down into that gloomy pit!", true, 2.5)
 		if dui.has_method("set_cinema_letterbox"):
 			dui.call("set_cinema_letterbox", true)
 
@@ -728,33 +734,64 @@ func _end_log_cutscene() -> void:
 	if party_f and party_f.has_method("face_all_forward"):
 		party_f.call("face_all_forward", PI if _log_dir_south else 0.0)
 
-func _fell_pine_bridge() -> void:
+func _chop_pine_once() -> void:
+	if _pine_felled:
+		return
+	_chasm2_counsel_done = true
+	_pine_chops += 1
+	var fx := get_node_or_null("/root/CombatFx")
+	if tinman and is_instance_valid(tinman):
+		var tb := tinman.get_node_or_null("Visual/Body")
+		if tb and tb.has_method("play_axe_swing"):
+			tb.call("play_axe_swing", (_pine_chops % 2) + 1)
+	if fx:
+		if fx.has_method("hit_sparks"):
+			fx.call("hit_sparks", self, PINE_POS + Vector3(0.0, 1.0, 0.0), Color(0.96, 0.78, 0.36))
+		if fx.has_method("ring"):
+			fx.call("ring", self, PINE_POS + Vector3(0.0, 0.6, 0.0), Color(0.95, 0.80, 0.35), 2.4, 0.35)
+	if _pine_chops < PINE_CHOPS_NEEDED:
+		if fx and fx.has_method("label"):
+			fx.call("label", self, PINE_POS + Vector3(0.0, 2.2, 0.0), "✦ CHOP %d/%d!" % [_pine_chops, PINE_CHOPS_NEEDED], Color(1.0, 0.88, 0.42))
+		if _pine_pivot and DisplayServer.get_name() not in ["headless", "Dummy"]:
+			var lean := 8.0 if _pine_chops == 1 else 18.0
+			var tw := create_tween()
+			tw.tween_property(_pine_pivot, "rotation_degrees:x", lean + 4.5, 0.12).set_ease(Tween.EASE_OUT)
+			tw.tween_property(_pine_pivot, "rotation_degrees:x", lean, 0.16).set_ease(Tween.EASE_IN_OUT)
+		return
+	_fell_pine_bridge(true)
+
+func _fell_pine_bridge(auto_cross: bool = false) -> void:
 	if _pine_felled:
 		return
 	_pine_felled = true
+	_pine_chops = PINE_CHOPS_NEEDED
 	_chasm2_counsel_done = true
-	# Keep _chasm2_barrier SOLID so nobody can walk across the empty river gorge beside the fallen pine log!
-	# Crossing the fallen pine log happens cleanly via the 360° Timber-Log Crossing vignette on [E]!
+	# Keep _chasm2_barrier SOLID so nobody can walk across the empty gloomy pit beside the fallen pine log!
+	# Crossing the fallen pine log happens seamlessly via the 360° Timber-Log Crossing vignette!
 	if _pine_bridge_body:
 		for c in _pine_bridge_body.get_children():
 			if c is CollisionShape3D:
 				(c as CollisionShape3D).set_deferred("disabled", false)
 	var fx := get_node_or_null("/root/CombatFx")
 	if fx and fx.has_method("ring"):
-		fx.call("ring", self, PINE_POS + Vector3(0, 0.6, 0), Color(0.95, 0.80, 0.35), 3.6, 0.45)
-	if _pine_pivot:
-		if DisplayServer.get_name() in ["headless", "Dummy"]:
-			_pine_pivot.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-		else:
-			var tw := create_tween()
-			tw.tween_property(_pine_pivot, "rotation_degrees:x", 90.0, 0.85).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		fx.call("ring", self, PINE_POS + Vector3(0, 0.6, 0), Color(0.95, 0.80, 0.35), 3.8, 0.48)
 	var dui := get_node_or_null("/root/DialogueUI")
 	if dui and dui.has_method("say_line"):
-		dui.say_line("Tin Man: \"TIMBER! Press E at the fallen pine trunk so we can all walk across the bridge!\"", true)
+		dui.say_line("Tin Man: \"TIMBER! Follow me across the fallen pine trunk, friends!\"", true)
 	var sm := get_node_or_null("/root/SaveManager")
 	if sm and sm.has_method("add_desire"):
 		sm.call("add_desire", 20, "Kalidah Pine Bridge")
 	_set_beat(Beat.ROAD_TO_POPPIES)
+	if _pine_pivot:
+		if DisplayServer.get_name() in ["headless", "Dummy"]:
+			_pine_pivot.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			if auto_cross:
+				_perform_pine_log_crossing(true)
+		else:
+			var tw := create_tween()
+			tw.tween_property(_pine_pivot, "rotation_degrees:x", 90.0, 0.85).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+			if auto_cross:
+				tw.tween_callback(func(): _perform_pine_log_crossing(true))
 
 func on_enemy_down(_who: Node) -> void:
 	_kalidah_kills += 1
@@ -957,8 +994,8 @@ func take_damage(_amount: int, _src: Vector3, tags: Dictionary = {}) -> void:
 	var is_tin: bool = party != null and party.has_method("leader_id") and StringName(party.call("leader_id")) == &"tinman"
 	if is_tin and bool(tags.get("armor_break", false)):
 		var p := get_parent()
-		if p and p.has_method("_fell_pine_bridge"):
-			p.call("_fell_pine_bridge")
+		if p and p.has_method("_chop_pine_once"):
+			p.call("_chop_pine_once")
 """
 	s.reload()
 	return s

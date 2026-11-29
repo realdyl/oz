@@ -766,7 +766,9 @@ func whip_lash(host: Node3D, from: Vector3, to: Vector3) -> void:
 		holder.add_child(mi)
 		mi.global_position = (p0 + p1) * 0.5
 		if p0.distance_to(p1) > 0.01:
-			mi.look_at(p1, Vector3.UP)
+			var seg_dir := (p1 - p0).normalized()
+			var safe_up := Vector3.FORWARD if absf(seg_dir.dot(Vector3.UP)) > 0.96 else Vector3.UP
+			mi.look_at(p1, safe_up)
 			mi.rotate_object_local(Vector3.RIGHT, PI * 0.5)
 		segs.append(mi)
 

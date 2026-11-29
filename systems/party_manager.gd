@@ -36,7 +36,17 @@ var _dlg_parted_bodies: Dictionary = {} # Node3D -> Vector3 (saved pre-part posi
 var _dlg_staged_npc: Node3D = null
 var _dlg_staged_party_only: bool = false
 var _dlg_stage_center: Vector3 = Vector3.ZERO
+var _dlg_override_active: bool = false
+var _dlg_override_center: Vector3 = Vector3.ZERO
+var _dlg_override_look: Vector3 = Vector3.ZERO
 var _dlg_front_dir: Vector3 = Vector3.BACK
+
+## Optional per-scene safe staging override for party-only counsel (e.g. Chasm 1 & Chasm 2 brinks)
+## so all 5 playable characters stand safely on the solid road facing forward toward the landmark!
+func set_dialogue_stage_override(center: Vector3, look_target: Vector3) -> void:
+	_dlg_override_active = true
+	_dlg_override_center = center
+	_dlg_override_look = look_target
 
 func is_dialogue_active() -> bool:
 	return _dlg_active
@@ -134,24 +144,44 @@ func _stage_party_for_dialogue(npc_node: Node3D) -> void:
 		_dlg_staged_npc = npc_node
 		_dlg_staged_party_only = false
 	else:
-		# Party-only counsel (e.g. Kalidah Wilds chasms): evenly disperse ALL active party members
-		# around a wide 360° open circle (3.25m radius = ~3.8m apart!) facing the completely empty center
-		# so the dialogue camera always shoots from the clear interior with ZERO companion occlusion!
-		var center := lead.global_position if (lead and is_instance_valid(lead)) else party_list[0].global_position
-		center.y = base_y
+		# Party-only counsel (e.g. Kalidah Wilds chasms):
+		# If a safe road anchor + landmark target is provided, arrange all 5 characters in a clean,
+		# evenly-spaced open arc on the solid road facing FORWARD toward the landmark (never inside rocks or behind trees!).
 		var count := party_list.size()
-		var radius := 3.25
-		for i in range(count):
-			var m := party_list[i]
-			var ang := (float(i) / float(maxi(count, 1))) * TAU
-			var offset := Vector3(sin(ang), 0.0, cos(ang)) * radius
-			m.global_position = Vector3(center.x + offset.x, base_y, center.z + offset.z)
-			if m is CharacterBody3D:
-				(m as CharacterBody3D).velocity = Vector3.ZERO
-			_face_node_toward(m, center)
-		_dlg_staged_npc = null
-		_dlg_staged_party_only = true
-		_dlg_stage_center = center
+		if _dlg_override_active:
+			var center := Vector3(_dlg_override_center.x, base_y, _dlg_override_center.z)
+			var look_t := Vector3(_dlg_override_look.x, base_y, _dlg_override_look.z)
+			var to_land := look_t - center
+			to_land.y = 0.0
+			var fdir := to_land.normalized() if to_land.length() > 0.1 else Vector3.BACK
+			var rdir := Vector3(-fdir.z, 0.0, fdir.x)
+			for i in range(count):
+				var m := party_list[i]
+				var u := (float(i) / float(maxi(count - 1, 1))) - 0.5 # -0.5 .. +0.5
+				var side_x := u * 6.4 # generous ~1.6m spacing across the road!
+				var arc_back := -absf(u) * 1.65 # gentle forward-opening crescent
+				m.global_position = center + rdir * side_x + fdir * arc_back
+				if m is CharacterBody3D:
+					(m as CharacterBody3D).velocity = Vector3.ZERO
+				_face_node_toward(m, look_t)
+			_dlg_staged_npc = null
+			_dlg_staged_party_only = true
+			_dlg_stage_center = center + fdir * 2.65
+		else:
+			var center := lead.global_position if (lead and is_instance_valid(lead)) else party_list[0].global_position
+			center.y = base_y
+			var radius := 3.25
+			for i in range(count):
+				var m := party_list[i]
+				var ang := (float(i) / float(maxi(count, 1))) * TAU
+				var offset := Vector3(sin(ang), 0.0, cos(ang)) * radius
+				m.global_position = Vector3(center.x + offset.x, base_y, center.z + offset.z)
+				if m is CharacterBody3D:
+					(m as CharacterBody3D).velocity = Vector3.ZERO
+				_face_node_toward(m, center)
+			_dlg_staged_npc = null
+			_dlg_staged_party_only = true
+			_dlg_stage_center = center
 
 func _is_sightline_blocked(speaker_node: Node3D, cam_pos: Vector3) -> bool:
 	var a := Vector2(speaker_node.global_position.x, speaker_node.global_position.z)
@@ -303,6 +333,7 @@ func exit_dialogue_shot() -> void:
 	_dlg_parted_bodies.clear()
 	_dlg_staged_npc = null
 	_dlg_staged_party_only = false
+	_dlg_override_active = false
 	if was_active and DisplayServer.get_name() not in ["headless", "Dummy"] and not get_tree().paused:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if _dlg_prev_cam and is_instance_valid(_dlg_prev_cam):

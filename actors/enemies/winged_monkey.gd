@@ -73,7 +73,7 @@ func apply_confuse(dur: float) -> void:
 	_confuse_t = maxf(_confuse_t, dur)
 	_diving = false
 
-func apply_fear(dur: float) -> void:
+func apply_fear(dur: float, _from_pos: Vector3 = Vector3.ZERO) -> void:
 	_fear_t = maxf(_fear_t, dur)
 	_diving = false
 

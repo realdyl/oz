@@ -689,19 +689,27 @@ func _finish_haul() -> void:
 			if cart:
 				cart.global_position = cart_park_pos
 		else:
-			# Natural Lion stand-up, gentle step down beside the cart, and walk to clear air!
+			# Natural Lion stand-up, turn to face FORWARD toward the exit checkpoint / Emerald City, and run forward!
 			_waking_lion = true
-			var step_off := cart.global_position + Vector3(1.8, 0.08, 0.6) if cart else lion.global_position
+			var step_off := cart.global_position + Vector3(0.0, 0.08, 2.2) if cart else (lion.global_position + Vector3(0.0, 0.0, 1.8))
 			var vis_l := lion.get_node_or_null("Visual") as Node3D
-			var walk_d := lion_safe_pos - step_off
-			walk_d.y = 0.0
-			if vis_l and walk_d.length() > 0.1:
-				vis_l.rotation.y = atan2(-walk_d.x, -walk_d.z)
+			var d1 := step_off - lion.global_position
+			d1.y = 0.0
+			var d2 := lion_safe_pos - step_off
+			d2.y = 0.0
+			if vis_l and d1.length() > 0.1:
+				vis_l.rotation.y = atan2(-d1.x, -d1.z)
 			var ltw := create_tween()
-			ltw.tween_property(lion, "global_position", step_off, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-			ltw.tween_property(lion, "global_position", lion_safe_pos, clampf(walk_d.length() / 3.8, 0.6, 1.8)).set_trans(Tween.TRANS_LINEAR)
+			ltw.tween_property(lion, "global_position", step_off, 0.48).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			ltw.tween_callback(func():
+				if vis_l and is_instance_valid(vis_l) and d2.length() > 0.1:
+					vis_l.rotation.y = atan2(-d2.x, -d2.z)
+			)
+			ltw.tween_property(lion, "global_position", lion_safe_pos, clampf(d2.length() / 4.0, 0.6, 1.8)).set_trans(Tween.TRANS_LINEAR)
 			ltw.tween_callback(func():
 				_waking_lion = false
+				if vis_l and is_instance_valid(vis_l):
+					vis_l.rotation.y = PI # Face forward (+Z) toward West Gate / Emerald City!
 				if lion and lion.has_method("set_parked"):
 					lion.call("set_parked", false)
 			)

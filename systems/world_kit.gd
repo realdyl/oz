@@ -3458,10 +3458,10 @@ static func build_kalidah_jagged_rock_gorge(parent: Node3D, cz: float = -25.0) -
 	root.name = "KalidahJaggedRockGorge"
 	parent.add_child(root)
 
-	# Natural sunlit pale grey, weathered granite grey, and cool slate grey (NEVER black!)
-	var grey_light := make_pbr_mat("quadling_marble.jpg", Color(0.76, 0.77, 0.80), 0.78, 0.06, 0.35)
-	var grey_mid := make_pbr_mat("quadling_marble.jpg", Color(0.58, 0.60, 0.64), 0.84, 0.05, 0.35)
-	var grey_slate := make_pbr_mat("quadling_marble.jpg", Color(0.42, 0.44, 0.49), 0.88, 0.04, 0.30)
+	# Natural sunlit pale grey, weathered granite grey, and cool slate grey using real granite PBR texture!
+	var grey_light := make_pbr_mat("kalidah_granite.jpg", Color(0.94, 0.95, 0.98), 0.80, 0.05, 0.42)
+	var grey_mid := make_pbr_mat("kalidah_granite.jpg", Color(0.76, 0.78, 0.82), 0.85, 0.04, 0.42)
+	var grey_slate := make_pbr_mat("kalidah_granite.jpg", Color(0.56, 0.58, 0.63), 0.88, 0.03, 0.36)
 	var ybr_crumble := make_pbr_mat("yellow_brick.jpg", Color(0.95, 0.82, 0.30), 0.55, 0.12, 0.40)
 	var quartz_vein := _mat(Color(0.86, 0.88, 0.92), 0.25, 0.38, Color(0.78, 0.82, 0.90), 0.24)
 	var forest_moss := _mat(Color(0.20, 0.44, 0.24), 0.92)
@@ -3594,72 +3594,83 @@ static func build_kalidah_jagged_rock_gorge(parent: Node3D, cz: float = -25.0) -
 	return root
 
 ## Chasm 2 (Kalidah Wilds): The Deep, Dark, Gloomy Bottomless Pit beneath the Towering Pine Bridge!
-## Plunging 18m stepped abyssal shaft, 4 layered eerie fog/gloom curtains, 24 gnarled petrified roots
-## dangling into the void, crumbling Yellow Brick Road edges, and moody abyssal uplighting!
+## Keeps the upper 7m crystal-clear open air over a pitch-black 22m abyssal drop so you visibly look
+## straight down into a terrifying gloomy chasm (never looks like a flat walkable path!), framed by
+## sheer vertical striated cliff walls, jutting crag buttresses, snapped guard rails & dangling roots!
 static func build_kalidah_gloomy_pit(parent: Node3D, cz: float = 41.5) -> Node3D:
 	var root := Node3D.new()
 	root.name = "KalidahGloomyPit"
 	parent.add_child(root)
 
 	var void_m := StandardMaterial3D.new()
-	void_m.albedo_color = Color(0.012, 0.010, 0.020)
-	void_m.roughness = 0.99
-	var wall_top := make_pbr_mat("winkie_basalt.jpg", Color(0.42, 0.41, 0.46), 0.90, 0.04, 0.35)
-	var wall_mid := make_pbr_mat("winkie_basalt.jpg", Color(0.22, 0.21, 0.27), 0.94, 0.02, 0.30)
-	var wall_deep := make_pbr_mat("winkie_basalt.jpg", Color(0.08, 0.07, 0.12), 0.97, 0.0, 0.25)
-	var root_m := _mat(Color(0.24, 0.18, 0.14), 0.92)
+	void_m.albedo_color = Color(0.005, 0.004, 0.010)
+	void_m.roughness = 1.0
+	void_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var wall_rim := make_pbr_mat("winkie_basalt.jpg", Color(0.46, 0.44, 0.48), 0.90, 0.04, 0.35)
+	var wall_mid := make_pbr_mat("winkie_basalt.jpg", Color(0.20, 0.19, 0.24), 0.95, 0.02, 0.30)
+	var wall_deep := make_pbr_mat("winkie_basalt.jpg", Color(0.06, 0.05, 0.09), 0.98, 0.0, 0.25)
+	var root_m := _mat(Color(0.24, 0.17, 0.12), 0.92)
+	var timber_m := make_pbr_mat("kansas_wood.jpg", Color(0.42, 0.32, 0.24), 0.88, 0.02, 0.40)
 	var ybr_crumble := make_pbr_mat("yellow_brick.jpg", Color(0.92, 0.78, 0.28), 0.60, 0.10, 0.40)
 
-	# 1) Deep 18m bottomless void floor & 3 stepped darkening cliff strata walls
-	_mi(root, _box(Vector3(118.0, 0.5, 15.0)), void_m, Vector3(0.0, -18.0, cz))
+	# 1) Pitch-black 22m unshaded abyssal void floor — unmistakable bottomless drop!
+	_mi(root, _box(Vector3(118.0, 0.5, 15.6)), void_m, Vector3(0.0, -22.0, cz))
+
+	# 2) Sheer vertical stepped cliff walls descending straight into the dark pit
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8843
 	for rim_z in [cz - 6.6, cz + 6.6]:
 		var inward := 1.0 if rim_z < cz else -1.0
-		_mi(root, _box(Vector3(114.0, 3.6, 1.25)), wall_top, Vector3(0.0, -1.8, float(rim_z)))
-		_mi(root, _box(Vector3(114.0, 5.8, 1.45)), wall_mid, Vector3(0.0, -6.5, float(rim_z) - inward * 0.25))
-		_mi(root, _box(Vector3(114.0, 9.2, 1.65)), wall_deep, Vector3(0.0, -13.6, float(rim_z) - inward * 0.50))
-		# Overhanging weathered stone shelf & crumbling road bricks at the pit's edge
-		_mi(root, _box(Vector3(112.0, 0.45, 1.45)), wall_top, Vector3(0.0, -0.25, float(rim_z) + inward * 0.22))
-		for bi in range(5):
-			var bx := -2.2 + float(bi) * 1.1
-			_mi(root, _box(Vector3(0.92, 0.15, 1.15)), ybr_crumble, Vector3(bx, -0.08 - float(bi % 2) * 0.10, float(rim_z) + inward * 0.45), Vector3((22.0 + float(bi % 3) * 8.0) * inward, float(bi * 11 - 18), float((bi % 3) - 1) * 6.0))
+		_mi(root, _box(Vector3(114.0, 4.2, 1.15)), wall_rim, Vector3(0.0, -2.1, float(rim_z)))
+		_mi(root, _box(Vector3(114.0, 6.8, 1.35)), wall_mid, Vector3(0.0, -7.6, float(rim_z) - inward * 0.22))
+		_mi(root, _box(Vector3(114.0, 11.2, 1.55)), wall_deep, Vector3(0.0, -16.6, float(rim_z) - inward * 0.45))
+		# Vertical stone rib buttresses along the sheer cliff face so vertical depth reads immediately!
+		for bi in range(18):
+			var bx := -32.0 + float(bi) * 3.75 + rng.randf_range(-0.4, 0.4)
+			var bw := rng.randf_range(0.65, 1.35)
+			var bd := rng.randf_range(0.75, 1.55)
+			_mi(root, _box(Vector3(bw, 12.5, bd)), wall_rim if bi % 2 == 0 else wall_mid, Vector3(bx, -6.4, float(rim_z) + inward * 0.55), Vector3(0.0, rng.randf_range(-10.0, 10.0), 0.0))
+		# Crumbling Yellow Brick Road chunks tumbling off both cliffs into the pit!
+		for yi in range(6):
+			var yx := -2.5 + float(yi) * 1.0
+			_mi(root, _box(Vector3(0.90, 0.16, 1.18)), ybr_crumble, Vector3(yx, -0.14 - float(yi % 2) * 0.16, float(rim_z) + inward * 0.50), Vector3((28.0 + float(yi % 3) * 10.0) * inward, float(yi * 13 - 22), float((yi % 3) - 1) * 9.0))
+		# Broken wooden precipice warning posts & snapped rails tilting over the edge
+		for px in [-3.1, 3.1]:
+			_mi(root, _cyl(0.11, 0.14, 1.35, 7), timber_m, Vector3(float(px), 0.62, float(rim_z) - inward * 0.35), Vector3(inward * 14.0, 0.0, -signf(float(px)) * 8.0))
+			_mi(root, _box(Vector3(1.45, 0.10, 0.12)), timber_m, Vector3(float(px) - signf(float(px)) * 0.68, 0.92, float(rim_z) - inward * 0.25), Vector3(0.0, 0.0, signf(float(px)) * 22.0))
 
-	# 2) 4 Layered Eerie Drifting Gloom / Spectral Fog Curtains descending into the pit!
-	var fog_specs := [
-		[-1.35, Color(0.14, 0.15, 0.22, 0.28), Color(0.10, 0.14, 0.24), 0.28],
-		[-3.60, Color(0.08, 0.11, 0.16, 0.46), Color(0.08, 0.18, 0.18), 0.32],
-		[-6.80, Color(0.05, 0.06, 0.11, 0.68), Color(0.06, 0.10, 0.18), 0.24],
-		[-10.8, Color(0.02, 0.02, 0.05, 0.88), Color(0.02, 0.04, 0.08), 0.15],
-	]
-	for fsp in fog_specs:
+	# 3) Deep-only eerie mist ribbons (ONLY far below at y = -9.5 and -14.5 so upper pit stays crystal-clear dark!)
+	for fsp in [
+		[-9.5, Color(0.06, 0.09, 0.15, 0.42), Color(0.08, 0.16, 0.24), 0.35],
+		[-14.5, Color(0.03, 0.04, 0.08, 0.72), Color(0.04, 0.08, 0.14), 0.22],
+	]:
 		var fm := StandardMaterial3D.new()
 		fm.albedo_color = fsp[1]
 		fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		fm.emission_enabled = true
 		fm.emission = fsp[2]
 		fm.emission_energy_multiplier = float(fsp[3])
-		_mi(root, _box(Vector3(114.0, 0.10, 12.9)), fm, Vector3(0.0, float(fsp[0]), cz))
+		_mi(root, _box(Vector3(114.0, 0.12, 12.8)), fm, Vector3(0.0, float(fsp[0]), cz))
 
-	# 3) 24 Gnarled Petrified Dead Roots & Overhanging Cliff Vines curling into the gloomy pit!
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 8841
-	for ri in range(24):
-		var side_z := (cz - 6.3) if (ri % 2 == 0) else (cz + 6.3)
+	# 4) 28 Gnarled Petrified Dead Roots & Dangling Cliff Vines curling down into the dark pit!
+	for ri in range(28):
+		var side_z := (cz - 6.2) if (ri % 2 == 0) else (cz + 6.2)
 		var inward := 1.0 if side_z < cz else -1.0
-		var rx := -26.0 + float(ri) * 2.25 + rng.randf_range(-0.5, 0.5)
-		var rlen := rng.randf_range(3.2, 6.8)
-		_mi(root, _cyl(0.06, 0.24, rlen, 6), root_m, Vector3(rx, -rlen * 0.44, side_z + inward * 0.65), Vector3(inward * rng.randf_range(12.0, 28.0), rng.randf_range(0.0, 360.0), rng.randf_range(-16.0, 16.0)))
+		var rx := -28.0 + float(ri) * 2.1 + rng.randf_range(-0.4, 0.4)
+		var rlen := rng.randf_range(3.6, 8.2)
+		_mi(root, _cyl(0.05, 0.22, rlen, 6), root_m, Vector3(rx, -rlen * 0.46, side_z + inward * 0.72), Vector3(inward * rng.randf_range(10.0, 24.0), rng.randf_range(0.0, 360.0), rng.randf_range(-16.0, 16.0)))
 
-	# 4) Weathered Eerie Lantern Posts framing the north & south pine bridge approaches
+	# 5) Eerie Pale-Emerald Precipice Lantern Posts framing the north & south pine bridge approaches
 	var eerie_glow := _mat(Color(0.56, 0.88, 0.72), 0.2, 0.2, Color(0.42, 0.82, 0.64), 1.45)
-	for lx in [-3.3, 3.3]:
-		for lz in [cz - 6.4, cz + 6.4]:
-			_mi(root, _cyl(0.14, 0.22, 1.65, 7), wall_top, Vector3(float(lx), 0.82, float(lz)))
+	for lx in [-3.8, 3.8]:
+		for lz in [cz - 6.5, cz + 6.5]:
+			_mi(root, _cyl(0.14, 0.22, 1.65, 7), wall_rim, Vector3(float(lx), 0.82, float(lz)))
 			_mi(root, _sph(0.20, 0.36, 10), eerie_glow, Vector3(float(lx), 1.78, float(lz)))
 
-	# 5) Subtle Eerie Abyssal Uplighting rising from deep inside the pit!
+	# 6) Subtle eerie indigo & moss uplights deep inside the shaft illuminating the vertical cliff ribs!
 	for lspec in [
-		[Vector3(-4.0, -4.8, cz), Color(0.24, 0.32, 0.58), 2.2, 22.0],
-		[Vector3(4.0, -4.8, cz), Color(0.20, 0.44, 0.38), 2.0, 22.0],
+		[Vector3(-4.5, -6.5, cz), Color(0.26, 0.34, 0.66), 2.6, 24.0],
+		[Vector3(4.5, -6.5, cz), Color(0.20, 0.48, 0.40), 2.4, 24.0],
 	]:
 		var l := OmniLight3D.new()
 		l.light_color = lspec[1]
