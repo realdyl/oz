@@ -93,13 +93,13 @@ func _build() -> void:
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_box)
 
-	# Center container at bottom with generous 16:9 safe-area padding so card NEVER clips at screen bottom
+	# Center container at bottom with exact symmetrical 16:9 safe-area margin matching the top-left Objective card
 	var anchor := Control.new()
 	anchor.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	anchor.offset_left = 108.0
 	anchor.offset_right = -108.0
-	anchor.offset_top = -214.0
-	anchor.offset_bottom = -32.0
+	anchor.offset_top = -228.0
+	anchor.offset_bottom = -46.0
 	anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.add_child(anchor)
 

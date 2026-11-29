@@ -616,8 +616,13 @@ func _do_bark() -> void:
 	for dp in get_tree().get_nodes_in_group("destructibles"):
 		if not is_instance_valid(dp) or not (dp is Node3D):
 			continue
-		var delta_v := (dp as Node3D).global_position - global_position
+		var vp := (dp as Node3D).global_position
+		var delta_v := vp - global_position
 		var d_v := Vector2(delta_v.x, delta_v.z).length()
-		if d_v <= eff_rad and (d_v < 2.1 or Vector3(delta_v.x, 0.0, delta_v.z).normalized().dot(fwd_flat) > 0.25):
+		# Toto cannot shatter a vase while standing on top of it — must bark directly at it from the ground!
+		var standing_on_top := (global_position.y - vp.y) >= 0.25 and d_v < 1.15
+		if standing_on_top:
+			continue
+		if d_v <= eff_rad and d_v > 0.15 and Vector3(delta_v.x, 0.0, delta_v.z).normalized().dot(fwd_flat) > 0.30:
 			if dp.has_method("take_damage"):
 				dp.call("take_damage", 15, global_position, {"bark": true})
