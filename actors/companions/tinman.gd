@@ -197,6 +197,8 @@ func _try_step(dir: Vector3) -> void:
 
 func _axe() -> void:
 	axe_timer = axe_cooldown
+	if Locomotion.try_stomp_vase_under(self):
+		return
 	kit_lock = 0.42
 	_axe_step = (_axe_step % 2) + 1
 	var sm := get_node_or_null("/root/SaveManager")

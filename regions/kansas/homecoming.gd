@@ -542,42 +542,10 @@ func _build_coop_interior(host: Node3D) -> void:
 	_coop_fitout.name = "CoopInteriorFitout"
 	_coop_fitout.visible = false
 	host.add_child(_coop_fitout)
-	var hw := 2.6
-	var hd := 2.2
-	var wh := 2.8
-	for spec in [
-		[Vector3(0, 0.03, 0), Vector3(hw * 2.0, 0.06, hd * 2.0), Color(0.36, 0.35, 0.34)],
-		[Vector3(0, wh * 0.5, -hd), Vector3(hw * 2.0, wh, 0.14), Color(0.50, 0.50, 0.52)],
-		[Vector3(-hw, wh * 0.5, 0), Vector3(0.14, wh, hd * 2.0), Color(0.45, 0.45, 0.48)],
-		[Vector3(hw, wh * 0.5, 0), Vector3(0.14, wh, hd * 2.0), Color(0.45, 0.45, 0.48)],
-		[Vector3(0, wh * 0.5, hd), Vector3(hw * 2.0, wh, 0.14), Color(0.47, 0.47, 0.50)],
-		[Vector3(0, 1.0, hd - 0.14), Vector3(1.05, 1.95, 0.08), Color(0.22, 0.22, 0.25)],
-		[Vector3(0, wh, 0), Vector3(hw * 2.0, 0.14, hd * 2.0), Color(0.28, 0.28, 0.31)],
-		# Nesting boxes & straw roosting perches
-		[Vector3(-1.7, 0.35, -1.4), Vector3(1.2, 0.7, 0.85), Color(0.40, 0.39, 0.38)],
-		[Vector3(1.7, 0.35, -1.4), Vector3(1.2, 0.7, 0.85), Color(0.40, 0.39, 0.38)],
-		[Vector3(0.0, 0.85, -1.6), Vector3(2.2, 0.10, 0.14), Color(0.34, 0.34, 0.36)],
-	]:
-		var m := MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = spec[1]
-		m.mesh = b
-		var sm := StandardMaterial3D.new()
-		sm.albedo_color = spec[2]
-		m.material_override = sm
-		m.position = spec[0]
-		_coop_fitout.add_child(m)
-	# Animated sculpted chickens pecking & roosting inside the coop!
-	for cp in [Vector3(-1.5, 0.72, -1.4), Vector3(1.5, 0.72, -1.4), Vector3(-0.6, 0.06, -0.3)]:
+	# Use the exact same wider, rustic wood-plank interior as Kansas L1!
+	WorldKit.build_kansas_interior(_coop_fitout, "Chicken coop")
+	for cp in [Vector3(-1.6, 0.72, -1.5), Vector3(1.6, 0.72, -1.5), Vector3(-0.6, 0.06, -0.3)]:
 		WorldKit.build_chicken_visual(_coop_fitout, cp, 0.0)
-	var lamp := OmniLight3D.new()
-	lamp.light_color = Color(0.96, 0.96, 1.0)
-	lamp.light_energy = 2.4
-	lamp.omni_range = 10.0
-	lamp.position = Vector3(0, wh - 0.55, 0)
-	_coop_fitout.add_child(lamp)
-	WorldKit.make_world_badge(_coop_fitout, Vector3(0, 2.2, hd - 0.24), "✦  Exit Chicken Coop (E)", Color(0.96, 0.96, 1.0), 10.0)
-	WorldKit.add_interior_wall_colliders(_coop_fitout, hw, hd, wh)
 	WorldKit.add_interior_activities(_coop_fitout, "homecoming_coop", "", Vector3(1.1, 0.06, 0.1), Vector3.ZERO, true)
 
 func _toggle_coop_interior(enter: bool) -> void:

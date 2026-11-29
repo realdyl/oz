@@ -947,11 +947,30 @@ func _talk_aunt() -> void:
 
 func _close_shutter() -> void:
 	shutter_done = true
+	if player and shutter:
+		# Turn Dorothy toward the farmhouse shutter & perform a physical reaching/latching animation!
+		var to_sh := shutter.global_position - player.global_position
+		to_sh.y = 0.0
+		var pvis := player.get_node_or_null("Visual") as Node3D
+		if pvis and to_sh.length() > 0.1:
+			pvis.rotation.y = atan2(-to_sh.x, -to_sh.z)
+		var pbody := player.get_node_or_null("Visual/Body")
+		if pbody and pbody.has_method("play_interact"):
+			pbody.call("play_interact")
 	if shutter:
 		var panel := shutter.get_node_or_null("ShutterPanel") as MeshInstance3D
 		if panel:
-			panel.rotation_degrees.y = 95.0
-			panel.position.x = 0.2
+			if DisplayServer.get_name() in ["headless", "Dummy"]:
+				panel.rotation_degrees.y = 95.0
+				panel.position.x = 0.2
+			else:
+				# Smoothly swing the heavy timber shutter shut & slam the iron latch!
+				var tw := create_tween().set_parallel(true)
+				tw.tween_property(panel, "rotation_degrees:y", 95.0, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				tw.tween_property(panel, "position:x", 0.2, 0.42).set_ease(Tween.EASE_OUT)
+		if CombatFx:
+			CombatFx.ring(self, shutter.global_position + Vector3(0, 1.1, 0), Color(0.88, 0.88, 0.92), 1.35, 0.35)
+			CombatFx.label(self, shutter.global_position + Vector3(0, 1.85, 0), "✦ SHUTTER LATCHED!", Color(0.96, 0.96, 1.0))
 	hud.set_prompt("Shutter latched.")
 	phase = Phase.NEED_CELLAR
 	hud.set_objective("Cellar doors by the house — E to check. (Aunt Em already went below.)")
@@ -961,6 +980,36 @@ func _close_shutter() -> void:
 
 func _touch_cellar() -> void:
 	cellar_touched = true
+	if player and cellar:
+		# Turn Dorothy toward the storm cellar & physically tug the heavy bulkhead doors open!
+		var to_c := cellar.global_position - player.global_position
+		to_c.y = 0.0
+		var pvis := player.get_node_or_null("Visual") as Node3D
+		if pvis and to_c.length() > 0.1:
+			pvis.rotation.y = atan2(-to_c.x, -to_c.z)
+		var pbody := player.get_node_or_null("Visual/Body")
+		if pbody and pbody.has_method("play_interact"):
+			pbody.call("play_interact")
+		# Swing both slanted cellar bulkhead doors wide open (62 deg) + reveal lantern glow from below!
+		var flap_idx := 0
+		for ch in cellar.get_children():
+			if ch is MeshInstance3D:
+				var sign_f := -1.0 if flap_idx == 0 else 1.0
+				if DisplayServer.get_name() in ["headless", "Dummy"]:
+					(ch as MeshInstance3D).rotation_degrees.z = sign_f * 68.0
+				else:
+					var ctw := create_tween()
+					ctw.tween_property(ch, "rotation_degrees:z", sign_f * 68.0, 0.48).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				flap_idx += 1
+		var glow := OmniLight3D.new()
+		glow.light_color = Color(0.95, 0.95, 1.0)
+		glow.light_energy = 2.6
+		glow.omni_range = 6.5
+		glow.position = Vector3(0, 0.35, 0)
+		cellar.add_child(glow)
+		if CombatFx:
+			CombatFx.ring(self, cellar.global_position + Vector3(0, 0.25, 0), Color(0.86, 0.86, 0.90), 2.1, 0.42)
+			CombatFx.label(self, cellar.global_position + Vector3(0, 1.35, 0), "✦ CELLAR DOORS OPENED!", Color(0.96, 0.96, 1.0))
 	# Baum: Aunt Em is already in the cellar; Dorothy is too late to join her safely.
 	_dlg("Aunt Em", "Dorothy! Down here! — the door won't hold — get into the house!")
 	hud.set_prompt("Too late for the cellar — the cyclone is here.")

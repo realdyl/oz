@@ -119,6 +119,53 @@ func is_party_running() -> bool:
 				return true
 	return false
 
+## If a playable character is standing on top of a destructible vase and presses [F],
+## they leap up and stomp down onto it with a golden shockwave, shattering it into porcelain shards!
+func try_stomp_vase_under(actor: CharacterBody3D) -> bool:
+	if actor == null or not is_instance_valid(actor):
+		return false
+	var tree := actor.get_tree()
+	if tree == null:
+		return false
+	var ap := actor.global_position
+	var target: Node3D = null
+	var best_d := 1.08
+	for n in tree.get_nodes_in_group("destructibles"):
+		if not (n is Node3D) or not is_instance_valid(n):
+			continue
+		var vp := (n as Node3D).global_position
+		var hd := Vector2(ap.x - vp.x, ap.z - vp.z).length()
+		var dy := ap.y - vp.y
+		if hd < best_d and dy >= 0.22 and dy <= 1.95:
+			best_d = hd
+			target = n as Node3D
+	if target == null:
+		return false
+	# Athletic upward hop + dramatic stomp shockwave smash!
+	actor.velocity.y = 6.4
+	var fx := get_node_or_null("/root/CombatFx")
+	if fx and fx.has_method("label"):
+		fx.call("label", actor, ap + Vector3(0, 1.35, 0), "✦ STOMP SMASH!", Color(1.0, 0.88, 0.36))
+	if DisplayServer.get_name() in ["headless", "Dummy"]:
+		if target.has_method("take_damage"):
+			target.call("take_damage", 25, ap, {"armor_break": true})
+		return true
+	var t_pos := target.global_position
+	var tw := tree.create_tween()
+	tw.tween_interval(0.18)
+	tw.tween_callback(func():
+		if is_instance_valid(actor):
+			actor.velocity.y = -8.5
+		if fx:
+			if fx.has_method("ring"):
+				fx.call("ring", actor if is_instance_valid(actor) else target, t_pos + Vector3(0, 0.12, 0), Color(1.0, 0.86, 0.38), 2.4, 0.38)
+			if fx.has_method("flash_sphere"):
+				fx.call("flash_sphere", actor if is_instance_valid(actor) else target, t_pos + Vector3(0, 0.45, 0), Color(1.0, 0.92, 0.62), 0.75, 0.24)
+		if is_instance_valid(target) and target.has_method("take_damage"):
+			target.call("take_damage", 25, ap, {"armor_break": true})
+	)
+	return true
+
 func try_step(body: CharacterBody3D, dir: Vector3, step_height: float = DEFAULT_STEP) -> bool:
 	if body == null or not body.is_on_floor() or dir.length() < 0.05:
 		return false

@@ -231,6 +231,8 @@ func _try_step(dir: Vector3) -> void:
 
 func _roar() -> void:
 	roar_timer = roar_cooldown
+	if Locomotion.try_stomp_vase_under(self):
+		return
 	kit_lock = 0.4
 	var sm := get_node_or_null("/root/SaveManager")
 	var eq: String = str(sm.equipped_outfits.get("lion", "")) if (sm and "equipped_outfits" in sm) else ""

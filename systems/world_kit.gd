@@ -3086,50 +3086,83 @@ static func build_velvet_curtain(parent: Node3D, pos: Vector3, width: float = 5.
 
 ## Phase P11.2: 2026 Flagship Oscar Diggs (The Humbug Wizard) + Geared Brass Projector Console (facing +Z).
 static func build_humbug_wizard(parent: Node3D) -> void:
-	var coat := _mat(Color(0.22, 0.14, 0.20), 0.70)
-	var vest := _mat(Color(0.68, 0.48, 0.18), 0.48, 0.18)
-	var shirt := _mat(Color(0.95, 0.93, 0.89), 0.68)
-	var skin := _mat(Color(0.94, 0.78, 0.66), 0.42)
-	var dark_hair := _mat(Color(0.16, 0.12, 0.10), 0.62)
-	var hat_m := _mat(Color(0.10, 0.09, 0.12), 0.42, 0.08)
-	var ticket_m := _mat(Color(0.94, 0.86, 0.68), 0.78)
-	var brass := _mat(Color(0.92, 0.74, 0.28), 0.22, 0.92, Color(0.86, 0.66, 0.20), 0.22)
-	var iron := _mat(Color(0.22, 0.24, 0.28), 0.40, 0.78)
-	var em_lens := _mat(Color(0.22, 0.96, 0.56), 0.08, 0.20, Color(0.24, 1.0, 0.58), 2.2)
+	## 2026 Flagship Oscar Diggs ("The Humbug Wizard of Omaha") — matching party hero fidelity!
+	var coat := _mat(Color(0.11, 0.24, 0.17), 0.56, 0.08, Color(0.05, 0.14, 0.09), 0.10) # Emerald-velvet Victorian frock coat
+	var lapel := _mat(Color(0.06, 0.15, 0.10), 0.34, 0.14) # Satin emerald lapels
+	var trousers := _mat(Color(0.16, 0.14, 0.19), 0.68) # Charcoal pinstripe trousers
+	var vest := _mat(Color(0.76, 0.54, 0.18), 0.38, 0.30, Color(0.55, 0.36, 0.08), 0.12) # Gold-brocade waistcoat
+	var shirt := _mat(Color(0.96, 0.94, 0.90), 0.58)
+	var cravat := _mat(Color(0.14, 0.62, 0.38), 0.32, 0.15, Color(0.10, 0.45, 0.28), 0.18)
+	var ruby := _mat(Color(0.96, 0.12, 0.28), 0.08, 0.25, Color(1.0, 0.18, 0.34), 2.0)
+	var skin := _mat(Color(0.95, 0.79, 0.67), 0.38)
+	var silver_hair := _mat(Color(0.76, 0.76, 0.80), 0.52, 0.08) # Distinguished silver showman fringe & mustache
+	var hat_m := _mat(Color(0.08, 0.07, 0.10), 0.30, 0.12)
+	var leather := _mat(Color(0.12, 0.09, 0.08), 0.32, 0.16)
+	var spats := _mat(Color(0.90, 0.87, 0.80), 0.64)
+	var ticket_m := _mat(Color(0.96, 0.88, 0.68), 0.72)
+	var brass := _mat(Color(0.94, 0.76, 0.28), 0.20, 0.94, Color(0.88, 0.68, 0.20), 0.24)
+	var iron := _mat(Color(0.20, 0.22, 0.26), 0.36, 0.82)
+	var em_lens := _mat(Color(0.22, 0.96, 0.56), 0.06, 0.20, Color(0.24, 1.0, 0.58), 2.4)
 
-	# Tailored boots (zero boxes!), trousers, gold-brocade waistcoat + pocket-watch chain + frock coat
+	# 1. Articulated Legs, Spatted Dress Boots & Flared Victorian Frock Coattails
 	for sx in [-0.11, 0.11]:
-		_mi(parent, _cyl(0.072, 0.080, 0.74, 16), coat, Vector3(float(sx), 0.37, 0))
-		_mi(parent, _sph(0.068, 0.085, 14), iron, Vector3(float(sx), 0.05, 0.05), Vector3.ZERO, Vector3(0.95, 0.68, 1.68))
-	_mi(parent, _cyl(0.20, 0.22, 0.58, 20), vest, Vector3(0, 1.02, 0.03))
-	_mi(parent, _torus(0.08, 0.095, 14), brass, Vector3(0.04, 0.92, 0.21), Vector3(18, 0, 0)) # gold watch chain
-	_mi(parent, _cyl(0.08, 0.10, 0.24, 14), shirt, Vector3(0, 1.24, 0.14))
-	_mi(parent, _cyl(0.24, 0.26, 0.72, 20), coat, Vector3(0, 0.98, -0.05))
+		var s := float(sx)
+		_mi(parent, _cyl(0.076, 0.064, 0.42, 16), trousers, Vector3(s, 0.58, 0))
+		_mi(parent, _cyl(0.062, 0.056, 0.34, 16), trousers, Vector3(s, 0.24, 0))
+		_mi(parent, _cyl(0.060, 0.064, 0.13, 14), spats, Vector3(s, 0.12, 0.01))
+		_mi(parent, _sph(0.068, 0.082, 14), leather, Vector3(s, 0.048, 0.055), Vector3.ZERO, Vector3(0.92, 0.66, 1.72))
+		_mi(parent, _sph(0.014, 0.022, 8), brass, Vector3(s + signf(s) * 0.055, 0.12, 0.02)) # spat button
+	# Flared tailcoat skirts (back + side vents)
+	_mi(parent, _cyl(0.22, 0.32, 0.52, 22), coat, Vector3(0, 0.68, -0.06))
+	_mi(parent, _cyl(0.23, 0.33, 0.04, 22), brass, Vector3(0, 0.43, -0.06)) # gilded coat hem trim
+
+	# 2. Gold-Brocade Double-Breasted Waistcoat, Pocket-Watch Chain, Emerald Lapels & Ruby Cravat
+	_mi(parent, _cyl(0.20, 0.22, 0.54, 22), vest, Vector3(0, 1.06, 0.03))
+	for bi in range(4):
+		for bx in [-0.045, 0.045]:
+			_mi(parent, _sph(0.014, 0.022, 8), brass, Vector3(float(bx), 0.90 + float(bi) * 0.08, 0.228))
+	_mi(parent, _torus(0.075, 0.090, 16), brass, Vector3(0.06, 0.94, 0.22), Vector3(22, -12, 0)) # gold pocket-watch chain
+	_mi(parent, _sph(0.028, 0.042, 12), brass, Vector3(0.13, 0.88, 0.19)) # watch fob
+	_mi(parent, _cyl(0.09, 0.11, 0.24, 16), shirt, Vector3(0, 1.28, 0.12)) # crisp wing collar
+	_mi(parent, _sph(0.058, 0.14, 14), cravat, Vector3(0, 1.24, 0.185), Vector3.ZERO, Vector3(0.95, 1.15, 0.55)) # emerald cravat
+	_mi(parent, _sph(0.022, 0.032, 10), ruby, Vector3(0, 1.25, 0.225)) # ruby stickpin
+	_mi(parent, _cyl(0.24, 0.25, 0.56, 22), coat, Vector3(0, 1.08, -0.05))
 	for sx in [-1.0, 1.0]:
 		var s := float(sx)
-		_mi(parent, _cyl(0.048, 0.040, 0.48, 12), coat, Vector3(s * 0.27, 1.06, 0.12), Vector3(-34, 0, -s * 14))
-		_build_npc_hand(parent, Vector3(s * 0.30, 0.87, 0.26), skin, s)
+		# Sculpted satin coat lapels + padded shoulders + white cuffs + articulated hands
+		_mi(parent, _box(Vector3(0.09, 0.36, 0.05)), lapel, Vector3(s * 0.12, 1.16, 0.17), Vector3(0, -s * 24.0, s * 14.0))
+		_mi(parent, _sph(0.088, 0.12, 14), coat, Vector3(s * 0.25, 1.29, -0.01))
+		_mi(parent, _cyl(0.052, 0.044, 0.28, 14), coat, Vector3(s * 0.28, 1.14, 0.06), Vector3(-24, 0, -s * 14))
+		_mi(parent, _cyl(0.044, 0.038, 0.26, 14), coat, Vector3(s * 0.31, 0.96, 0.18), Vector3(-52, 0, -s * 8))
+		_mi(parent, _cyl(0.044, 0.046, 0.05, 12), shirt, Vector3(s * 0.32, 0.89, 0.25), Vector3(-52, 0, 0)) # crisp white cuff
+		_build_npc_hand(parent, Vector3(s * 0.32, 0.85, 0.29), skin, s)
 
-	# Sculpted 2026 Showman Face (+Z) + Handlebar Moustache + Gold-Rimmed Spectacles + Silk Top Hat & Ticket!
-	_mi(parent, _cyl(0.046, 0.056, 0.12, 14), skin, Vector3(0, 1.38, 0))
-	_build_npc_face(parent, 1.54, skin, Color(0.26, 0.34, 0.48), Color(0.66, 0.32, 0.34), dark_hair, 1.0, false, false)
-	_mi(parent, _sph(0.145, 0.22, 18), dark_hair, Vector3(0, 1.58, -0.03))
+	# 3. Expressive 2026 Showman Head (+Z), Silver Hair Fringe, Handlebar Mustache, Pince-Nez & Silk Top Hat
+	_mi(parent, _cyl(0.048, 0.058, 0.12, 14), skin, Vector3(0, 1.40, 0))
+	_build_npc_face(parent, 1.56, skin, Color(0.22, 0.42, 0.56), Color(0.66, 0.32, 0.34), silver_hair, 1.0, false, false)
+	# Silver showman side-tufts & rear fringe
+	_mi(parent, _sph(0.145, 0.20, 18), silver_hair, Vector3(0, 1.56, -0.04))
 	for sx in [-1.0, 1.0]:
-		_mi(parent, _sph(0.038, 0.028, 10), dark_hair, Vector3(float(sx) * 0.034, 1.48, 0.132), Vector3(0, 0, float(sx) * -18.0), Vector3(1.55, 0.72, 0.85))
-		_mi(parent, _torus(0.028, 0.036, 14), brass, Vector3(float(sx) * 0.046, 1.55, 0.142), Vector3(90, 0, 0))
-	_mi(parent, _cyl(0.24, 0.24, 0.026, 22), hat_m, Vector3(0, 1.69, 0), Vector3(-6, 0, 5))
-	_mi(parent, _cyl(0.16, 0.14, 0.27, 22), hat_m, Vector3(0, 1.83, -0.01), Vector3(-6, 0, 5))
-	_mi(parent, _cyl(0.146, 0.146, 0.045, 22), vest, Vector3(0, 1.72, -0.01), Vector3(-6, 0, 5))
-	_mi(parent, _box(Vector3(0.055, 0.085, 0.012)), ticket_m, Vector3(0.12, 1.78, 0.09), Vector3(-6, 28, -14))
+		var s := float(sx)
+		_mi(parent, _sph(0.045, 0.075, 12), silver_hair, Vector3(s * 0.125, 1.54, 0.01)) # fluffy ear-tufts
+		_mi(parent, _sph(0.042, 0.028, 12), silver_hair, Vector3(s * 0.038, 1.50, 0.136), Vector3(0, 0, s * -16.0), Vector3(1.65, 0.72, 0.85))
+		_mi(parent, _torus(0.028, 0.036, 16), brass, Vector3(s * 0.046, 1.57, 0.144), Vector3(90, 0, 0)) # gold pince-nez
+	_mi(parent, _cyl(0.008, 0.008, 0.036, 8), brass, Vector3(0, 1.575, 0.148), Vector3(0, 0, 90)) # spectacles bridge
+	# Tilted Silk Opera Top Hat + Emerald Satin Band + Omaha Balloon Ticket
+	_mi(parent, _cyl(0.25, 0.25, 0.026, 24), hat_m, Vector3(0, 1.71, 0), Vector3(-6, 0, 5))
+	_mi(parent, _cyl(0.165, 0.145, 0.28, 24), hat_m, Vector3(0, 1.85, -0.01), Vector3(-6, 0, 5))
+	_mi(parent, _cyl(0.152, 0.152, 0.05, 24), cravat, Vector3(0, 1.74, -0.01), Vector3(-6, 0, 5))
+	_mi(parent, _box(Vector3(0.058, 0.088, 0.012)), ticket_m, Vector3(0.125, 1.80, 0.095), Vector3(-6, 28, -14))
 
-	# Upgraded Geared Brass & Iron Projector Console + Glowing Emerald Lens + Speaking Megaphone + Levers
-	_mi(parent, _box(Vector3(1.25, 1.35, 0.70)), iron, Vector3(-1.10, 0.68, -0.25))
-	_mi(parent, _torus(0.20, 0.26, 18), brass, Vector3(-1.10, 1.08, 0.13), Vector3(90, 0, 0))
-	_mi(parent, _cyl(0.14, 0.16, 0.22, 16), em_lens, Vector3(-1.10, 1.44, 0.08), Vector3(72, 0, 0))
-	_mi(parent, _cyl(0.32, 0.06, 0.84, 18), brass, Vector3(-0.68, 1.56, -0.25), Vector3(0, 0, 52))
-	for lx in [-1.35, -1.10, -0.85]:
-		_mi(parent, _cyl(0.020, 0.020, 0.44, 8), brass, Vector3(float(lx), 1.54, -0.15), Vector3(-18, 0, 0))
-		_mi(parent, _sph(0.042, 0.084, 10), brass, Vector3(float(lx), 1.75, -0.22))
+	# 4. Ornate Geared Brass & Iron Projector Console + Glowing Emerald Lens + Speaking Megaphone + Levers
+	_mi(parent, _box(Vector3(1.28, 1.38, 0.72)), iron, Vector3(-1.12, 0.69, -0.25))
+	_mi(parent, _box(Vector3(1.34, 0.08, 0.78)), brass, Vector3(-1.12, 1.38, -0.25))
+	_mi(parent, _torus(0.20, 0.26, 18), brass, Vector3(-1.12, 1.08, 0.14), Vector3(90, 0, 0))
+	_mi(parent, _cyl(0.14, 0.16, 0.24, 18), em_lens, Vector3(-1.12, 1.46, 0.08), Vector3(72, 0, 0))
+	_mi(parent, _cyl(0.32, 0.06, 0.84, 18), brass, Vector3(-0.68, 1.58, -0.25), Vector3(0, 0, 52))
+	for lx in [-1.38, -1.12, -0.86]:
+		_mi(parent, _cyl(0.020, 0.020, 0.44, 8), brass, Vector3(float(lx), 1.56, -0.15), Vector3(-18, 0, 0))
+		_mi(parent, _sph(0.044, 0.086, 10), brass, Vector3(float(lx), 1.77, -0.22))
 
 ## Phase P11.2: 2026 Flagship Glinda, Good Witch of the South (12-pleat royal gown, sculpted face, braided auburn hair, ruby-star crown).
 static func build_glinda_visual(parent: Node3D) -> void:

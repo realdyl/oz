@@ -592,6 +592,11 @@ func _physics_process(delta: float) -> void:
 	animate_parts(_parts, spd, _wag_t, _phase, _bark_anim_t, _flourish_t, blink_u)
 
 func _do_bark() -> void:
+	var loco_b := get_node_or_null("/root/Locomotion")
+	if loco_b and loco_b.has_method("try_stomp_vase_under") and bool(loco_b.call("try_stomp_vase_under", self)):
+		bark_timer = bark_cooldown
+		play_bark()
+		return
 	bark_timer = bark_cooldown
 	play_bark()
 	var vis := get_node_or_null("Visual") as Node3D

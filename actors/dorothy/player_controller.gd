@@ -378,6 +378,9 @@ func _blink_destination(dir: Vector3) -> Vector3:
 	return dest
 
 func _kick() -> void:
+	if Locomotion.try_stomp_vase_under(self):
+		kick_timer = kick_cooldown
+		return
 	kick_timer = kick_cooldown
 	kick_active = 0.22
 	# 3-Hit Melee Combo: Hit 1 = 10 (keeps sim contract green!), Hit 2 = 14, Hit 3 Finisher = 22!

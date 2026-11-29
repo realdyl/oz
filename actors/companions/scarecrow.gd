@@ -203,6 +203,8 @@ func _try_step(dir: Vector3) -> void:
 
 func _caw() -> void:
 	caw_timer = caw_cooldown
+	if Locomotion.try_stomp_vase_under(self):
+		return
 	kit_lock = 0.28
 	var sm := get_node_or_null("/root/SaveManager")
 	var eq: String = str(sm.equipped_outfits.get("scarecrow", "")) if (sm and "equipped_outfits" in sm) else ""
