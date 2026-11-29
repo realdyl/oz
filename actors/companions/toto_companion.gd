@@ -611,3 +611,13 @@ func _do_bark() -> void:
 				e.call("apply_fear", 1.8, global_position)
 			elif e.has_method("take_damage"):
 				e.call("take_damage", 4, global_position, {"bark": true})
+	var fwd_flat := Vector3(forward.x, 0.0, forward.z)
+	fwd_flat = fwd_flat.normalized() if fwd_flat.length() > 0.05 else Vector3(0, 0, -1)
+	for dp in get_tree().get_nodes_in_group("destructibles"):
+		if not is_instance_valid(dp) or not (dp is Node3D):
+			continue
+		var delta_v := (dp as Node3D).global_position - global_position
+		var d_v := Vector2(delta_v.x, delta_v.z).length()
+		if d_v <= eff_rad and (d_v < 2.1 or Vector3(delta_v.x, 0.0, delta_v.z).normalized().dot(fwd_flat) > 0.25):
+			if dp.has_method("take_damage"):
+				dp.call("take_damage", 15, global_position, {"bark": true})

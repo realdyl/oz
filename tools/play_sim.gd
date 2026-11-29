@@ -343,7 +343,10 @@ func _initialize() -> void:
 	else:
 		print("ALLY_FIGHT_OK")
 
-	# Clear space, face camera-forward
+	# Clear space, face camera-forward (move any nearby rogues out of the straight-line walk probe)
+	for p_clr in puppets:
+		if is_instance_valid(p_clr) and (p_clr as Node3D).global_position.distance_to(Vector3(0.0, 0.05, 6.0)) < 4.5:
+			(p_clr as Node3D).global_position = Vector3(14.0, 0.08, 14.0)
 	_scarecrow.global_position = Vector3(0.0, 0.05, 8.0)
 	_scarecrow.velocity = Vector3.ZERO
 	var sc_pivot: Node3D = _party.call("camera_basis_node") as Node3D
