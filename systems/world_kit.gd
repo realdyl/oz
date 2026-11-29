@@ -3450,106 +3450,216 @@ static func build_hot_air_balloon(parent: Node3D, pos: Vector3, monochrome: bool
 		_mi(root, _torus(0.045, 0.062, 8), rope_m, bp + Vector3(0, 0.10, 0))
 	return root
 
-## Baum Ch. 7 Book-Accurate Jagged-Rock Ditch for Kalidah Wilds Chasm 1 (Glinda-Pool Grade PBR Craftsmanship!).
-## Multi-strata PBR basalt/granite crag teeth, tilted boulders, glinting amber-quartz mineral veins,
-## emerald forest moss shelves, crumbling Yellow Brick Road edge slabs, and warm canyon rim uplighting
-## rising unmistakably above the cliff lip so the jagged rocks are immediately dramatic from the road!
+## Baum Ch. 7 Book-Accurate Multiplied Natural-Grey Jagged-Rock Gorge for Kalidah Wilds Chasm 1.
+## Uses high-albedo veined stone PBR (`quadling_marble.jpg` tinted across 3 crisp natural grey strata)
+## + 450+ batched MultiMesh jagged rock teeth, fractured boulders, quartz shards & moss tufts!
 static func build_kalidah_jagged_rock_gorge(parent: Node3D, cz: float = -25.0) -> Node3D:
 	var root := Node3D.new()
 	root.name = "KalidahJaggedRockGorge"
 	parent.add_child(root)
 
-	var granite_pale := make_pbr_mat("winkie_basalt.jpg", Color(0.76, 0.72, 0.68), 0.76, 0.08, 0.35)
-	var slate_mid := make_pbr_mat("winkie_basalt.jpg", Color(0.50, 0.47, 0.53), 0.84, 0.06, 0.35)
-	var basalt_deep := make_pbr_mat("winkie_basalt.jpg", Color(0.24, 0.22, 0.28), 0.90, 0.04, 0.30)
+	# Natural sunlit pale grey, weathered granite grey, and cool slate grey (NEVER black!)
+	var grey_light := make_pbr_mat("quadling_marble.jpg", Color(0.76, 0.77, 0.80), 0.78, 0.06, 0.35)
+	var grey_mid := make_pbr_mat("quadling_marble.jpg", Color(0.58, 0.60, 0.64), 0.84, 0.05, 0.35)
+	var grey_slate := make_pbr_mat("quadling_marble.jpg", Color(0.42, 0.44, 0.49), 0.88, 0.04, 0.30)
 	var ybr_crumble := make_pbr_mat("yellow_brick.jpg", Color(0.95, 0.82, 0.30), 0.55, 0.12, 0.40)
-	var quartz_vein := _mat(Color(0.96, 0.82, 0.48), 0.28, 0.42, Color(0.94, 0.76, 0.36), 0.48)
-	var forest_moss := _mat(Color(0.18, 0.44, 0.22), 0.92)
+	var quartz_vein := _mat(Color(0.86, 0.88, 0.92), 0.25, 0.38, Color(0.78, 0.82, 0.90), 0.24)
+	var forest_moss := _mat(Color(0.20, 0.44, 0.24), 0.92)
 	var mist_m := StandardMaterial3D.new()
-	mist_m.albedo_color = Color(0.34, 0.26, 0.46, 0.30)
+	mist_m.albedo_color = Color(0.52, 0.54, 0.62, 0.24)
 	mist_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mist_m.emission_enabled = true
-	mist_m.emission = Color(0.28, 0.20, 0.42)
-	mist_m.emission_energy_multiplier = 0.42
+	mist_m.emission = Color(0.42, 0.44, 0.52)
+	mist_m.emission_energy_multiplier = 0.22
 
-	var rock_mats: Array[StandardMaterial3D] = [granite_pale, slate_mid, basalt_deep]
+	# 1) Rocky grey bedrock floor + subtle canyon haze
+	_mi(root, _box(Vector3(116.0, 0.45, 14.4)), grey_slate, Vector3(0.0, -4.6, cz))
+	_mi(root, _box(Vector3(114.0, 0.08, 12.8)), mist_m, Vector3(0.0, -2.5, cz))
 
-	# 1) Deep rocky bedrock floor + subtle drifting canyon depth mist
-	_mi(root, _box(Vector3(116.0, 0.45, 14.4)), basalt_deep, Vector3(0.0, -4.6, cz))
-	_mi(root, _box(Vector3(114.0, 0.08, 12.8)), mist_m, Vector3(0.0, -2.6, cz))
-
-	# 2) Stepped multi-tier craggy cliff walls & mossy ledges on north & south rims
+	# 2) Stepped multi-tier natural-grey craggy cliff rims + crumbling Yellow Brick Road slabs
 	for rim_z in [cz - 6.6, cz + 6.6]:
 		var inward := 1.0 if rim_z < cz else -1.0
-		_mi(root, _box(Vector3(112.0, 4.8, 1.05)), basalt_deep, Vector3(0.0, -2.4, float(rim_z)))
-		_mi(root, _box(Vector3(112.0, 1.1, 1.55)), slate_mid, Vector3(0.0, -1.55, float(rim_z) + inward * 0.48))
-		_mi(root, _box(Vector3(112.0, 0.55, 1.85)), granite_pale, Vector3(0.0, -0.55, float(rim_z) + inward * 0.25))
-		# Crumbling fractured Yellow Brick Road slabs tilting off both road brinks into the jagged rocks!
-		for bi in range(5):
-			var bx := -2.2 + float(bi) * 1.1
+		_mi(root, _box(Vector3(112.0, 4.8, 1.05)), grey_slate, Vector3(0.0, -2.4, float(rim_z)))
+		_mi(root, _box(Vector3(112.0, 1.15, 1.65)), grey_mid, Vector3(0.0, -1.50, float(rim_z) + inward * 0.48))
+		_mi(root, _box(Vector3(112.0, 0.58, 1.95)), grey_light, Vector3(0.0, -0.50, float(rim_z) + inward * 0.25))
+		for bi in range(6):
+			var bx := -2.5 + float(bi) * 1.0
 			var tilt := (18.0 + float(bi % 3) * 9.0) * inward
-			_mi(root, _box(Vector3(0.95, 0.16, 1.25)), ybr_crumble, Vector3(bx, -0.10 - float(bi % 2) * 0.12, float(rim_z) + inward * 0.42), Vector3(tilt, float(bi * 14 - 20), float((bi % 3) - 1) * 8.0))
+			_mi(root, _box(Vector3(0.92, 0.16, 1.25)), ybr_crumble, Vector3(bx, -0.10 - float(bi % 2) * 0.12, float(rim_z) + inward * 0.42), Vector3(tilt, float(bi * 14 - 20), float((bi % 3) - 1) * 8.0))
 
-	# 3) HERO JAGGED ROCK TEETH & FRACTURED BOULDERS right across the Yellow Brick Road gap (-6.5..+6.5)
-	# Rising visibly ABOVE the y=0.0 cliff lip (+0.25m to +1.05m!) so they are unmistakable from the road!
+	# 3) MULTIPLIED DENSITY: 450+ sculpted grey jagged rocks via 3 fast MultiMeshInstance3D batches!
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 7771
-	for ci in range(28):
-		var sx := -6.4 + float(ci) * 0.48 + rng.randf_range(-0.18, 0.18)
-		var sz := cz + rng.randf_range(-4.8, 4.8)
-		var peak_y := rng.randf_range(0.18, 1.05) # visibly juts above cliff rim!
-		var sh := peak_y + 4.6
-		var sp_cyl := CylinderMesh.new()
-		sp_cyl.top_radius = rng.randf_range(0.03, 0.14)
-		sp_cyl.bottom_radius = rng.randf_range(0.75, 1.48)
-		sp_cyl.height = sh
-		sp_cyl.radial_segments = rng.randi_range(5, 6)
-		var mat_pick: StandardMaterial3D = rock_mats[ci % rock_mats.size()]
-		var rot_d := Vector3(rng.randf_range(-16.0, 16.0), rng.randf_range(0.0, 360.0), rng.randf_range(-16.0, 16.0))
-		_mi(root, sp_cyl, mat_pick, Vector3(sx, -4.6 + sh * 0.5, sz), rot_d)
-		# Razor-sharp secondary prism blade / crystalline quartz vein wedged beside hero crags
-		if ci % 3 == 0:
-			var prism := PrismMesh.new()
-			prism.size = Vector3(rng.randf_range(0.7, 1.35), rng.randf_range(1.6, 2.8), rng.randf_range(0.55, 1.05))
-			_mi(root, prism, granite_pale, Vector3(sx + rng.randf_range(-0.4, 0.4), peak_y - 0.85, sz + rng.randf_range(-0.4, 0.4)), Vector3(rng.randf_range(-14.0, 14.0), rng.randf_range(0.0, 360.0), rng.randf_range(-14.0, 14.0)))
-		if ci % 4 == 1:
-			var q_cyl := CylinderMesh.new()
-			q_cyl.top_radius = 0.02
-			q_cyl.bottom_radius = 0.18
-			q_cyl.height = rng.randf_range(1.0, 1.75)
-			q_cyl.radial_segments = 5
-			_mi(root, q_cyl, quartz_vein, Vector3(sx + 0.25, peak_y - 0.55, sz - 0.15), Vector3(rng.randf_range(-22.0, 22.0), rng.randf_range(0.0, 360.0), rng.randf_range(-22.0, 22.0)))
-		if ci % 5 == 0:
-			_mi(root, _box(Vector3(1.15, 0.24, 0.95)), forest_moss, Vector3(sx, -0.35, sz), Vector3(rng.randf_range(-12.0, 12.0), rng.randf_range(0.0, 180.0), rng.randf_range(-10.0, 10.0)))
+	rng.seed = 7773
 
-	# 4) Towering Flanking Cathedral Crag Jaws (|x| = 6.5 .. 42.0) soaring +1.4m to +3.2m high!
-	for fi in range(36):
-		var side_s := -1.0 if (fi % 2 == 0) else 1.0
-		var sx := side_s * (6.8 + float(fi / 2) * 2.0 + rng.randf_range(-0.6, 0.6))
-		var sz := cz + rng.randf_range(-4.8, 4.8)
-		var peak_y := rng.randf_range(1.35, 3.15)
-		var sh := peak_y + 4.6
-		var f_cyl := CylinderMesh.new()
-		f_cyl.top_radius = rng.randf_range(0.05, 0.20)
-		f_cyl.bottom_radius = rng.randf_range(1.15, 2.05)
-		f_cyl.height = sh
-		f_cyl.radial_segments = 6
-		_mi(root, f_cyl, rock_mats[fi % rock_mats.size()], Vector3(sx, -4.6 + sh * 0.5, sz), Vector3(rng.randf_range(-14.0, 14.0), rng.randf_range(0.0, 360.0), rng.randf_range(-14.0, 14.0)))
-		if fi % 2 == 0:
-			var bld := _box(Vector3(rng.randf_range(1.6, 2.8), rng.randf_range(1.4, 2.4), rng.randf_range(1.5, 2.5)))
-			_mi(root, bld, slate_mid, Vector3(sx, rng.randf_range(-1.2, 0.35), sz), Vector3(rng.randf_range(-24.0, 24.0), rng.randf_range(0.0, 360.0), rng.randf_range(-24.0, 24.0)))
+	# Batch A: 220 Sharp Jagged Grey Stone Spires (60 packed densely in the center road gap -9..+9, 160 across flanks!)
+	var spire_mesh := CylinderMesh.new()
+	spire_mesh.top_radius = 0.04
+	spire_mesh.bottom_radius = 0.72
+	spire_mesh.height = 1.0
+	spire_mesh.radial_segments = 5
+	var mm_spires := MultiMesh.new()
+	mm_spires.transform_format = MultiMesh.TRANSFORM_3D
+	mm_spires.mesh = spire_mesh
+	mm_spires.instance_count = 220
+	for i in range(220):
+		var sx: float
+		var peak_y: float
+		if i < 70:
+			# Ultra-dense razor-sharp grey rock teeth right across the Yellow Brick Road gap (-8.5..+8.5)!
+			sx = -8.4 + (float(i) / 69.0) * 16.8 + rng.randf_range(-0.35, 0.35)
+			peak_y = rng.randf_range(0.22, 1.15)
+		else:
+			var side_s := -1.0 if (i % 2 == 0) else 1.0
+			sx = side_s * rng.randf_range(8.2, 48.0)
+			peak_y = rng.randf_range(1.20, 3.35)
+		var sz := cz + rng.randf_range(-5.2, 5.2)
+		var h := peak_y + 4.6
+		var rad_s := rng.randf_range(0.65, 1.65)
+		var b := Basis.from_euler(Vector3(deg_to_rad(rng.randf_range(-18.0, 18.0)), rng.randf_range(0.0, TAU), deg_to_rad(rng.randf_range(-18.0, 18.0))))
+		b = b.scaled(Vector3(rad_s, h, rad_s * rng.randf_range(0.75, 1.25)))
+		mm_spires.set_instance_transform(i, Transform3D(b, Vector3(sx, -4.6 + h * 0.5, sz)))
+	var mmi_spires := MultiMeshInstance3D.new()
+	mmi_spires.name = "JaggedGreySpires"
+	mmi_spires.multimesh = mm_spires
+	mmi_spires.material_override = grey_light
+	root.add_child(mmi_spires)
 
-	# 5) Glowing Amber Brink Beacons flanking the north & south road edges
+	# Batch B: 160 Fractured Angular Grey Prism Blades & Boulders wedged tightly throughout the gorge!
+	var prism_mesh := PrismMesh.new()
+	prism_mesh.size = Vector3(1.0, 1.0, 1.0)
+	var mm_prisms := MultiMesh.new()
+	mm_prisms.transform_format = MultiMesh.TRANSFORM_3D
+	mm_prisms.mesh = prism_mesh
+	mm_prisms.instance_count = 160
+	for i in range(160):
+		var sx := rng.randf_range(-8.5, 8.5) if i < 65 else ((-1.0 if i % 2 == 0 else 1.0) * rng.randf_range(8.0, 46.0))
+		var sz := cz + rng.randf_range(-5.1, 5.1)
+		var py := rng.randf_range(-0.65, 0.85) if i < 65 else rng.randf_range(-0.4, 2.2)
+		var b := Basis.from_euler(Vector3(deg_to_rad(rng.randf_range(-24.0, 24.0)), rng.randf_range(0.0, TAU), deg_to_rad(rng.randf_range(-24.0, 24.0))))
+		b = b.scaled(Vector3(rng.randf_range(0.9, 2.1), rng.randf_range(1.6, 3.2), rng.randf_range(0.7, 1.6)))
+		mm_prisms.set_instance_transform(i, Transform3D(b, Vector3(sx, py - 0.55, sz)))
+	var mmi_prisms := MultiMeshInstance3D.new()
+	mmi_prisms.name = "JaggedGreyBlades"
+	mmi_prisms.multimesh = mm_prisms
+	mmi_prisms.material_override = grey_mid
+	root.add_child(mmi_prisms)
+
+	# Batch C: 70 Pale Quartz-Silver Shards & Mossy Accent Rocks for crisp layered detail
+	var shard_mesh := CylinderMesh.new()
+	shard_mesh.top_radius = 0.02
+	shard_mesh.bottom_radius = 0.24
+	shard_mesh.height = 1.0
+	shard_mesh.radial_segments = 5
+	var mm_shards := MultiMesh.new()
+	mm_shards.transform_format = MultiMesh.TRANSFORM_3D
+	mm_shards.mesh = shard_mesh
+	mm_shards.instance_count = 70
+	for i in range(70):
+		var sx := rng.randf_range(-10.0, 10.0) if i < 40 else rng.randf_range(-36.0, 36.0)
+		var sz := cz + rng.randf_range(-4.8, 4.8)
+		var py := rng.randf_range(-0.25, 0.95)
+		var b := Basis.from_euler(Vector3(deg_to_rad(rng.randf_range(-26.0, 26.0)), rng.randf_range(0.0, TAU), deg_to_rad(rng.randf_range(-26.0, 26.0))))
+		b = b.scaled(Vector3(rng.randf_range(0.7, 1.4), rng.randf_range(1.2, 2.2), rng.randf_range(0.7, 1.4)))
+		mm_shards.set_instance_transform(i, Transform3D(b, Vector3(sx, py - 0.35, sz)))
+	var mmi_shards := MultiMeshInstance3D.new()
+	mmi_shards.name = "QuartzGreyShards"
+	mmi_shards.multimesh = mm_shards
+	mmi_shards.material_override = quartz_vein
+	root.add_child(mmi_shards)
+
+	# Emerald moss cushions wedged among the grey rocks near the road edges
+	for mi in range(16):
+		var mx := -7.5 + float(mi) * 1.0 + rng.randf_range(-0.3, 0.3)
+		var mz := cz + (rng.randf_range(-5.4, -3.6) if mi % 2 == 0 else rng.randf_range(3.6, 5.4))
+		_mi(root, _box(Vector3(rng.randf_range(0.75, 1.4), 0.24, rng.randf_range(0.65, 1.15))), forest_moss, Vector3(mx, rng.randf_range(-0.25, 0.12), mz), Vector3(rng.randf_range(-14.0, 14.0), rng.randf_range(0.0, 180.0), rng.randf_range(-12.0, 12.0)))
+
+	# 4) Glowing Amber Brink Beacons flanking the north & south road edges
 	var amber_m := _mat(Color(0.98, 0.72, 0.24), 0.25, 0.5, Color(0.98, 0.68, 0.20), 1.6)
 	for bx1 in [-3.4, 3.4]:
 		for bz1 in [cz - 6.3, cz + 6.3]:
-			_mi(root, _cyl(0.16, 0.26, 1.55, 8), slate_mid, Vector3(float(bx1), 0.78, float(bz1)))
+			_mi(root, _cyl(0.16, 0.26, 1.55, 8), grey_mid, Vector3(float(bx1), 0.78, float(bz1)))
 			_mi(root, _sph(0.22, 0.44, 12), amber_m, Vector3(float(bx1), 1.68, float(bz1)))
 
-	# 6) Warm & Cool Canyon Uplighting nestled among the jagged rocks so facets & highlights pop!
+	# 5) Crisp moonlit-silver & warm rim uplighting so all grey stone facets pop cleanly!
 	for lspec in [
-		[Vector3(-3.2, 0.45, cz), Color(1.0, 0.76, 0.42), 2.4, 18.0],
-		[Vector3(3.2, 0.45, cz), Color(0.76, 0.68, 1.0), 2.2, 18.0],
+		[Vector3(-3.5, 1.15, cz), Color(0.92, 0.94, 1.0), 2.8, 22.0],
+		[Vector3(3.5, 1.15, cz), Color(1.0, 0.88, 0.68), 2.4, 22.0],
+	]:
+		var l := OmniLight3D.new()
+		l.light_color = lspec[1]
+		l.light_energy = float(lspec[2])
+		l.omni_range = float(lspec[3])
+		l.position = lspec[0]
+		root.add_child(l)
+	return root
+
+## Chasm 2 (Kalidah Wilds): The Deep, Dark, Gloomy Bottomless Pit beneath the Towering Pine Bridge!
+## Plunging 18m stepped abyssal shaft, 4 layered eerie fog/gloom curtains, 24 gnarled petrified roots
+## dangling into the void, crumbling Yellow Brick Road edges, and moody abyssal uplighting!
+static func build_kalidah_gloomy_pit(parent: Node3D, cz: float = 41.5) -> Node3D:
+	var root := Node3D.new()
+	root.name = "KalidahGloomyPit"
+	parent.add_child(root)
+
+	var void_m := StandardMaterial3D.new()
+	void_m.albedo_color = Color(0.012, 0.010, 0.020)
+	void_m.roughness = 0.99
+	var wall_top := make_pbr_mat("winkie_basalt.jpg", Color(0.42, 0.41, 0.46), 0.90, 0.04, 0.35)
+	var wall_mid := make_pbr_mat("winkie_basalt.jpg", Color(0.22, 0.21, 0.27), 0.94, 0.02, 0.30)
+	var wall_deep := make_pbr_mat("winkie_basalt.jpg", Color(0.08, 0.07, 0.12), 0.97, 0.0, 0.25)
+	var root_m := _mat(Color(0.24, 0.18, 0.14), 0.92)
+	var ybr_crumble := make_pbr_mat("yellow_brick.jpg", Color(0.92, 0.78, 0.28), 0.60, 0.10, 0.40)
+
+	# 1) Deep 18m bottomless void floor & 3 stepped darkening cliff strata walls
+	_mi(root, _box(Vector3(118.0, 0.5, 15.0)), void_m, Vector3(0.0, -18.0, cz))
+	for rim_z in [cz - 6.6, cz + 6.6]:
+		var inward := 1.0 if rim_z < cz else -1.0
+		_mi(root, _box(Vector3(114.0, 3.6, 1.25)), wall_top, Vector3(0.0, -1.8, float(rim_z)))
+		_mi(root, _box(Vector3(114.0, 5.8, 1.45)), wall_mid, Vector3(0.0, -6.5, float(rim_z) - inward * 0.25))
+		_mi(root, _box(Vector3(114.0, 9.2, 1.65)), wall_deep, Vector3(0.0, -13.6, float(rim_z) - inward * 0.50))
+		# Overhanging weathered stone shelf & crumbling road bricks at the pit's edge
+		_mi(root, _box(Vector3(112.0, 0.45, 1.45)), wall_top, Vector3(0.0, -0.25, float(rim_z) + inward * 0.22))
+		for bi in range(5):
+			var bx := -2.2 + float(bi) * 1.1
+			_mi(root, _box(Vector3(0.92, 0.15, 1.15)), ybr_crumble, Vector3(bx, -0.08 - float(bi % 2) * 0.10, float(rim_z) + inward * 0.45), Vector3((22.0 + float(bi % 3) * 8.0) * inward, float(bi * 11 - 18), float((bi % 3) - 1) * 6.0))
+
+	# 2) 4 Layered Eerie Drifting Gloom / Spectral Fog Curtains descending into the pit!
+	var fog_specs := [
+		[-1.35, Color(0.14, 0.15, 0.22, 0.28), Color(0.10, 0.14, 0.24), 0.28],
+		[-3.60, Color(0.08, 0.11, 0.16, 0.46), Color(0.08, 0.18, 0.18), 0.32],
+		[-6.80, Color(0.05, 0.06, 0.11, 0.68), Color(0.06, 0.10, 0.18), 0.24],
+		[-10.8, Color(0.02, 0.02, 0.05, 0.88), Color(0.02, 0.04, 0.08), 0.15],
+	]
+	for fsp in fog_specs:
+		var fm := StandardMaterial3D.new()
+		fm.albedo_color = fsp[1]
+		fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fm.emission_enabled = true
+		fm.emission = fsp[2]
+		fm.emission_energy_multiplier = float(fsp[3])
+		_mi(root, _box(Vector3(114.0, 0.10, 12.9)), fm, Vector3(0.0, float(fsp[0]), cz))
+
+	# 3) 24 Gnarled Petrified Dead Roots & Overhanging Cliff Vines curling into the gloomy pit!
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8841
+	for ri in range(24):
+		var side_z := (cz - 6.3) if (ri % 2 == 0) else (cz + 6.3)
+		var inward := 1.0 if side_z < cz else -1.0
+		var rx := -26.0 + float(ri) * 2.25 + rng.randf_range(-0.5, 0.5)
+		var rlen := rng.randf_range(3.2, 6.8)
+		_mi(root, _cyl(0.06, 0.24, rlen, 6), root_m, Vector3(rx, -rlen * 0.44, side_z + inward * 0.65), Vector3(inward * rng.randf_range(12.0, 28.0), rng.randf_range(0.0, 360.0), rng.randf_range(-16.0, 16.0)))
+
+	# 4) Weathered Eerie Lantern Posts framing the north & south pine bridge approaches
+	var eerie_glow := _mat(Color(0.56, 0.88, 0.72), 0.2, 0.2, Color(0.42, 0.82, 0.64), 1.45)
+	for lx in [-3.3, 3.3]:
+		for lz in [cz - 6.4, cz + 6.4]:
+			_mi(root, _cyl(0.14, 0.22, 1.65, 7), wall_top, Vector3(float(lx), 0.82, float(lz)))
+			_mi(root, _sph(0.20, 0.36, 10), eerie_glow, Vector3(float(lx), 1.78, float(lz)))
+
+	# 5) Subtle Eerie Abyssal Uplighting rising from deep inside the pit!
+	for lspec in [
+		[Vector3(-4.0, -4.8, cz), Color(0.24, 0.32, 0.58), 2.2, 22.0],
+		[Vector3(4.0, -4.8, cz), Color(0.20, 0.44, 0.38), 2.0, 22.0],
 	]:
 		var l := OmniLight3D.new()
 		l.light_color = lspec[1]

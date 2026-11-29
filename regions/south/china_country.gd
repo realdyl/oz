@@ -524,34 +524,58 @@ func _build_spider_visual(parent: Node3D) -> void:
 		eye.mesh = es; eye.material_override = crimson
 		eye.position = Vector3(ex, 1.32 + (0.06 if ei % 2 == 0 else 0.0), 1.18)
 		vis.add_child(eye)
-	# 8 Articulated Tree-Trunk Chitin Legs!
+	# 8 Articulated Two-Jointed Arachnid Legs (Coxa/Hip sweep+lift -> Knee flexion!)
 	_spider_legs.clear()
 	for side in [-1.0, 1.0]:
 		for li in range(4):
 			var piv := Node3D.new()
-			piv.position = Vector3(float(side) * 0.62, 1.15, 0.65 - float(li) * 0.45)
-			piv.rotation_degrees = Vector3(0, float(side) * (-28.0 + float(li) * 19.0), 0)
+			var base_yaw := deg_to_rad(float(side) * (-30.0 + float(li) * 20.0))
+			piv.position = Vector3(float(side) * 0.62, 1.15, 0.68 - float(li) * 0.46)
+			piv.rotation = Vector3(0.0, base_yaw, 0.0)
+			piv.set_meta("base_yaw", base_yaw)
+			piv.set_meta("side", float(side))
+			piv.set_meta("leg_idx", li)
 			vis.add_child(piv)
 			var upper := MeshInstance3D.new()
-			var uc := CylinderMesh.new(); uc.top_radius = 0.10; uc.bottom_radius = 0.15; uc.height = 1.65
+			var uc := CylinderMesh.new(); uc.top_radius = 0.10; uc.bottom_radius = 0.15; uc.height = 1.55
 			upper.mesh = uc; upper.material_override = chitin
-			upper.position = Vector3(float(side) * 0.68, 0.52, 0); upper.rotation_degrees = Vector3(0, 0, -float(side) * 52.0)
+			upper.position = Vector3(float(side) * 0.60, 0.46, 0); upper.rotation_degrees = Vector3(0, 0, -float(side) * 52.0)
 			piv.add_child(upper)
+			var knee := Node3D.new()
+			knee.name = "KneePivot"
+			knee.position = Vector3(float(side) * 1.18, 0.90, 0.0)
+			piv.add_child(knee)
 			var lower := MeshInstance3D.new()
-			var lc := CylinderMesh.new(); lc.top_radius = 0.09; lc.bottom_radius = 0.03; lc.height = 1.95
+			var lc := CylinderMesh.new(); lc.top_radius = 0.09; lc.bottom_radius = 0.03; lc.height = 1.98
 			lower.mesh = lc; lower.material_override = chitin
-			lower.position = Vector3(float(side) * 1.55, 0.02, 0); lower.rotation_degrees = Vector3(0, 0, float(side) * 18.0)
-			piv.add_child(lower)
+			lower.position = Vector3(float(side) * 0.36, -0.88, 0); lower.rotation_degrees = Vector3(0, 0, float(side) * 18.0)
+			knee.add_child(lower)
 			_spider_legs.append(piv)
 
 func _tick_spider_boss(delta: float) -> void:
 	if spider_boss == null or not is_instance_valid(spider_boss) or not bool(spider_boss.get("alive")):
 		return
-	_spider_gait += delta * 7.5
+	var hspd := Vector2(spider_boss.velocity.x, spider_boss.velocity.z).length()
+	var crawl_amp := clampf(hspd / 3.2, 0.18, 1.25)
+	_spider_gait += delta * (4.2 + hspd * 2.4)
+	# True Alternating Tetrapod Arachnid Crawl (Group A: L1,R2,L3,R4 lifts & sweeps while Group B pushes!)
 	for i in range(_spider_legs.size()):
 		var leg := _spider_legs[i]
 		if leg and is_instance_valid(leg):
-			leg.rotation.z = sin(_spider_gait + float(i) * 1.15) * 0.18
+			var side_f: float = float(leg.get_meta("side", 1.0))
+			var l_idx: int = int(leg.get_meta("leg_idx", i % 4))
+			var base_y: float = float(leg.get_meta("base_yaw", 0.0))
+			var group_phase := 0.0 if ((l_idx + (0 if side_f < 0.0 else 1)) % 2 == 0) else PI
+			var ph := _spider_gait + group_phase + float(l_idx) * 0.22
+			var lift := maxf(0.0, sin(ph))
+			leg.rotation.y = base_y + cos(ph) * 0.30 * crawl_amp * side_f
+			leg.rotation.z = lift * 0.28 * crawl_amp * side_f
+			var knee := leg.get_node_or_null("KneePivot") as Node3D
+			if knee:
+				knee.rotation.z = -lift * 0.42 * crawl_amp * side_f
+	var vis_sp := spider_boss.get_node_or_null("Visual") as Node3D
+	if vis_sp:
+		vis_sp.position.y = absf(sin(_spider_gait * 2.0)) * 0.06 * crawl_amp
 	if not spider_boss.is_on_floor():
 		spider_boss.velocity.y -= 20.0 * delta
 	var actor := _lead()

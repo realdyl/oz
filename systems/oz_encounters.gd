@@ -205,7 +205,15 @@ class KalidahBeast extends CharacterBody3D:
 		eye_m.emission = Color(1.0, 0.65, 0.12)
 		eye_m.emission_energy_multiplier = 2.4
 
-		# Bear-massive barrel chest + tiger stripes + jagged dorsal spines + glowing amber eyes
+		# Articulated Bear-massive barrel chest + tiger stripes + jagged dorsal spines + 4 Walking Limbs!
+		var vis := Node3D.new()
+		vis.name = "Visual"
+		add_child(vis)
+
+		var torso_piv := Node3D.new()
+		torso_piv.name = "TorsoPivot"
+		vis.add_child(torso_piv)
+
 		var torso := MeshInstance3D.new()
 		var cap := CapsuleMesh.new()
 		cap.radius = 0.48
@@ -214,37 +222,7 @@ class KalidahBeast extends CharacterBody3D:
 		torso.rotation_degrees.x = 90.0
 		torso.position = Vector3(0, 0.78, 0)
 		torso.material_override = fur
-		add_child(torso)
-
-		var head := MeshInstance3D.new()
-		var hs := SphereMesh.new()
-		hs.radius = 0.38
-		hs.height = 0.72
-		head.mesh = hs
-		head.position = Vector3(0, 1.05, -0.72)
-		head.material_override = fur
-		add_child(head)
-
-		for sx in [-1.0, 1.0]:
-			var eye := MeshInstance3D.new()
-			var es := SphereMesh.new()
-			es.radius = 0.065
-			eye.mesh = es
-			eye.position = Vector3(float(sx) * 0.16, 1.14, -1.04)
-			eye.material_override = eye_m
-			add_child(eye)
-
-		for lx in [-0.34, 0.34]:
-			for lz in [-0.46, 0.46]:
-				var leg := MeshInstance3D.new()
-				var lc := CylinderMesh.new()
-				lc.top_radius = 0.13
-				lc.bottom_radius = 0.10
-				lc.height = 0.72
-				leg.mesh = lc
-				leg.position = Vector3(float(lx), 0.36, float(lz))
-				leg.material_override = fur
-				add_child(leg)
+		torso_piv.add_child(torso)
 
 		for si in range(4):
 			var sp := MeshInstance3D.new()
@@ -253,7 +231,65 @@ class KalidahBeast extends CharacterBody3D:
 			sp.mesh = pr
 			sp.position = Vector3(0, 1.28, -0.35 + float(si) * 0.26)
 			sp.material_override = stripe
-			add_child(sp)
+			torso_piv.add_child(sp)
+
+		var head_piv := Node3D.new()
+		head_piv.name = "HeadPivot"
+		head_piv.position = Vector3(0, 1.02, -0.62)
+		vis.add_child(head_piv)
+
+		var head := MeshInstance3D.new()
+		var hs := SphereMesh.new()
+		hs.radius = 0.38
+		hs.height = 0.72
+		head.mesh = hs
+		head.position = Vector3(0, 0.03, -0.10)
+		head.material_override = fur
+		head_piv.add_child(head)
+
+		for sx in [-1.0, 1.0]:
+			var eye := MeshInstance3D.new()
+			var es := SphereMesh.new()
+			es.radius = 0.065
+			eye.mesh = es
+			eye.position = Vector3(float(sx) * 0.16, 0.12, -0.42)
+			eye.material_override = eye_m
+			head_piv.add_child(eye)
+
+		var tail_piv := Node3D.new()
+		tail_piv.name = "TailPivot"
+		tail_piv.position = Vector3(0, 0.82, 0.72)
+		vis.add_child(tail_piv)
+		var tail_m := MeshInstance3D.new()
+		var tc := CylinderMesh.new(); tc.top_radius = 0.04; tc.bottom_radius = 0.08; tc.height = 0.82
+		tail_m.mesh = tc; tail_m.material_override = stripe
+		tail_m.position = Vector3(0, 0.04, 0.36); tail_m.rotation_degrees.x = 76.0
+		tail_piv.add_child(tail_m)
+
+		# 4 Articulated Two-Segment Legs (HipPivot -> Upper -> KneePivot -> Lower + Paw!)
+		var leg_defs: Array[Array] = [
+			["LegFL", -0.36, -0.46],
+			["LegFR", 0.36, -0.46],
+			["LegBL", -0.36, 0.46],
+			["LegBR", 0.36, 0.46],
+		]
+		for ld in leg_defs:
+			var hip := Node3D.new()
+			hip.name = str(ld[0])
+			hip.position = Vector3(float(ld[1]), 0.74, float(ld[2]))
+			vis.add_child(hip)
+			var u_leg := MeshInstance3D.new()
+			var uc := CylinderMesh.new(); uc.top_radius = 0.13; uc.bottom_radius = 0.11; uc.height = 0.40
+			u_leg.mesh = uc; u_leg.material_override = fur; u_leg.position = Vector3(0, -0.18, 0)
+			hip.add_child(u_leg)
+			var knee := Node3D.new()
+			knee.name = "KneePivot"
+			knee.position = Vector3(0, -0.38, 0)
+			hip.add_child(knee)
+			var l_leg := MeshInstance3D.new()
+			var lc := CylinderMesh.new(); lc.top_radius = 0.11; lc.bottom_radius = 0.09; lc.height = 0.38
+			l_leg.mesh = lc; l_leg.material_override = fur; l_leg.position = Vector3(0, -0.18, 0)
+			knee.add_child(l_leg)
 
 	func apply_bind(dur: float) -> void:
 		_bind_t = maxf(_bind_t, dur)
@@ -274,6 +310,8 @@ class KalidahBeast extends CharacterBody3D:
 			velocity = away.normalized() * 5.0
 		if health <= 0:
 			add_to_group("enemies_dead")
+			collision_layer = 1
+			velocity = Vector3.ZERO
 			var sm := get_node_or_null("/root/SaveManager")
 			if sm:
 				sm.add_desire(30, "Slain Kalidah Chimera")
@@ -282,7 +320,14 @@ class KalidahBeast extends CharacterBody3D:
 			var hud := get_tree().get_first_node_in_group("hud")
 			if hud and hud.has_method("hide_boss_bar"):
 				hud.call("hide_boss_bar")
-			queue_free()
+			var vis := get_node_or_null("Visual") as Node3D
+			if vis and DisplayServer.get_name() not in ["headless", "Dummy"]:
+				var tw := create_tween().set_parallel(true)
+				tw.tween_property(vis, "rotation_degrees:z", 84.0, 0.48).set_ease(Tween.EASE_OUT)
+				tw.tween_property(vis, "position:y", 0.46, 0.48).set_ease(Tween.EASE_OUT)
+			elif vis:
+				vis.rotation_degrees.z = 84.0
+				vis.position.y = 0.46
 
 	func _physics_process(delta: float) -> void:
 		if health <= 0:
@@ -332,6 +377,30 @@ class KalidahBeast extends CharacterBody3D:
 			velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
 		move_and_slide()
+		var vis := get_node_or_null("Visual") as Node3D
+		if vis:
+			var hspd := Vector2(velocity.x, velocity.z).length()
+			var amp := clampf(hspd / 3.8, 0.0, 1.15)
+			var ph_t := _t * (9.0 if hspd > 0.2 else 2.4)
+			var torso_p := vis.get_node_or_null("TorsoPivot") as Node3D
+			var head_p := vis.get_node_or_null("HeadPivot") as Node3D
+			var tail_p := vis.get_node_or_null("TailPivot") as Node3D
+			if torso_p:
+				torso_p.position.y = absf(sin(ph_t)) * 0.10 * amp + sin(_t * 2.4) * 0.018
+				torso_p.rotation.x = sin(ph_t) * 0.08 * amp
+			if head_p:
+				head_p.rotation.x = -0.05 * amp + sin(_t * 2.6) * 0.05
+				head_p.rotation.y = sin(_t * 1.4) * (0.14 if amp < 0.15 else 0.04)
+			if tail_p:
+				tail_p.rotation.y = sin(_t * (5.2 if amp > 0.15 else 2.4)) * 0.36
+			for lp in [["LegFL", 0.0], ["LegBR", 0.25], ["LegFR", PI], ["LegBL", PI + 0.25]]:
+				var hip := vis.get_node_or_null(str(lp[0])) as Node3D
+				if hip:
+					var lph := ph_t + float(lp[1])
+					hip.rotation.x = sin(lph) * 0.68 * amp
+					var knee := hip.get_node_or_null("KneePivot") as Node3D
+					if knee:
+						knee.rotation.x = maxf(0.0, cos(lph)) * 0.62 * amp
 
 
 # ============================================================================

@@ -246,8 +246,11 @@ func _tick_flesh_sleep(delta: float) -> void:
 		_refresh_sleep_hud()
 		return
 	if player and not dorothy_asleep and not dorothy_safe:
-		if _in_poppy(player.global_position):
-			dorothy_sleep = minf(dorothy_sleep + delta * SLEEP_RATE, SLEEP_MAX)
+		# Guaranteed 100% first-pass sleep: couple sleep meter to BOTH time AND field penetration depth
+		# so sprinting, jumping, or Silver-Blinking can NEVER bypass the scarlet poppy slumber!
+		if player.global_position.z >= POPPY_START_Z:
+			var depth_sleep := clampf((player.global_position.z - POPPY_START_Z) / 26.0, 0.0, 1.0) * SLEEP_MAX
+			dorothy_sleep = minf(maxf(dorothy_sleep + delta * SLEEP_RATE, depth_sleep), SLEEP_MAX)
 			if dorothy_sleep >= 35.0 and not _dorothy_sleepy_said:
 				_dorothy_sleepy_said = true
 				var d1 := get_node_or_null("/root/DialogueUI")
@@ -255,11 +258,12 @@ func _tick_flesh_sleep(delta: float) -> void:
 					d1.say("Dorothy", "I'm getting so sleepy… the scent of these scarlet flowers is so heavy…", true, 3.2)
 		else:
 			dorothy_sleep = maxf(dorothy_sleep - delta * 40.0, 0.0)
-		if dorothy_sleep >= SLEEP_MAX:
+		if dorothy_sleep >= SLEEP_MAX or player.global_position.z >= -2.0:
 			_drop_dorothy_asleep()
 	if lion and not lion_asleep and not lion_safe:
-		if _in_poppy(lion.global_position):
-			lion_sleep = minf(lion_sleep + delta * SLEEP_RATE, SLEEP_MAX)
+		if lion.global_position.z >= POPPY_START_Z:
+			var l_depth := clampf((lion.global_position.z - POPPY_START_Z) / 26.0, 0.0, 1.0) * SLEEP_MAX
+			lion_sleep = minf(maxf(lion_sleep + delta * SLEEP_RATE, l_depth), SLEEP_MAX)
 			if lion_sleep >= 65.0 and not _lion_yawn_said:
 				_lion_yawn_said = true
 				var d2 := get_node_or_null("/root/DialogueUI")
@@ -267,7 +271,7 @@ func _tick_flesh_sleep(delta: float) -> void:
 					d2.say("Lion", "*Yaaawn*… my paws feel like lead, Dorothy… I just need to close my eyes…", true, 3.2)
 		else:
 			lion_sleep = maxf(lion_sleep - delta * 40.0, 0.0)
-		if lion_sleep >= SLEEP_MAX:
+		if lion_sleep >= SLEEP_MAX or lion.global_position.z >= -2.0:
 			_drop_lion_asleep()
 	# Spawn rising "Z · z" slumber particles above sleeping Dorothy and Lion
 	if dorothy_asleep or lion_asleep:
@@ -295,8 +299,7 @@ func _drop_dorothy_asleep() -> void:
 	drop.y = 0.08
 	# Dorothy falls asleep IN the scarlet poppy meadow beside the Yellow Brick Road (not dead-center on bricks!)
 	drop.x = -5.4
-	if drop.z < POPPY_START_Z + 2.0:
-		drop.z = POPPY_START_Z + 4.0
+	drop.z = clampf(drop.z, POPPY_START_Z + 4.0, POPPY_END_Z - 6.0)
 	if player and player.has_method("set_parked"):
 		player.call("set_parked", true, drop)
 	elif player:

@@ -822,48 +822,10 @@ func _build_world() -> void:
 	_chasm1_barrier.add_child(b1_col)
 
 	# =========================================================================
-	# CHASM 2 (z = 41.5): THE RAGING TURQUOISE RIVER GORGE (Fell Towering Pine [E / F]!)
+	# CHASM 2 (z = 41.5): THE DEEP, DARK, GLOOMY BOTTOMLESS PIT (Fell Towering Pine [E / F]!)
 	# =========================================================================
-	var river_m := StandardMaterial3D.new()
-	river_m.albedo_color = Color(0.06, 0.34, 0.44, 0.92)
-	river_m.roughness = 0.08
-	river_m.metallic = 0.35
-	river_m.emission_enabled = true
-	river_m.emission = Color(0.05, 0.24, 0.32)
-	river_m.emission_energy_multiplier = 0.55
-	var foam_m := StandardMaterial3D.new()
-	foam_m.albedo_color = Color(0.84, 0.95, 0.98, 0.78)
-	foam_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	foam_m.emission_enabled = true
-	foam_m.emission = Color(0.76, 0.92, 0.96)
-	foam_m.emission_energy_multiplier = 0.45
-	var cliff_m := StandardMaterial3D.new()
-	cliff_m.albedo_color = Color(0.18, 0.16, 0.17)
-	cliff_m.roughness = 0.95
 	var cz := 41.5
-	var r_mi := MeshInstance3D.new()
-	var r_box := BoxMesh.new(); r_box.size = Vector3(116.0, 0.35, 13.8)
-	r_mi.mesh = r_box; r_mi.material_override = river_m
-	r_mi.position = Vector3(0.0, -3.6, cz)
-	add_child(r_mi)
-	for fi in range(5):
-		var fm := MeshInstance3D.new()
-		var fb := BoxMesh.new(); fb.size = Vector3(110.0, 0.06, 0.48)
-		fm.mesh = fb; fm.material_override = foam_m
-		fm.position = Vector3(0.0, -3.38, cz - 4.4 + float(fi) * 2.2)
-		add_child(fm)
-	for rim_z in [cz - 6.6, cz + 6.6]:
-		var w_mi := MeshInstance3D.new()
-		var w_box := BoxMesh.new(); w_box.size = Vector3(112.0, 4.2, 0.9)
-		w_mi.mesh = w_box; w_mi.material_override = cliff_m
-		w_mi.position = Vector3(0.0, -2.1, float(rim_z))
-		add_child(w_mi)
-	for bx in [-4.5, -2.4, 2.4, 4.5, -8.2, 8.2]:
-		var rock := MeshInstance3D.new()
-		var rs := SphereMesh.new(); rs.radius = 0.62; rs.height = 0.85
-		rock.mesh = rs; rock.material_override = cliff_m
-		rock.position = Vector3(float(bx), 0.12, cz - 6.35)
-		add_child(rock)
+	WorldKit.build_kalidah_gloomy_pit(self, cz)
 
 	# Full-width IMPASSABLE Canyon Barrier across Chasm 2 (stays solid even after pine falls — cross via 360° Log Vignette [E]!)
 	_chasm2_barrier = StaticBody3D.new()
@@ -1146,9 +1108,49 @@ func _tick_kalidahs(delta: float) -> void:
 			kb.velocity.z = move_toward(kb.velocity.z, 0.0, 12.0 * delta)
 		kb.move_and_slide()
 		kb.global_position.z = clampf(kb.global_position.z, -11.8, 22.8)
+		_animate_kalidah_limbs(kb, delta)
+
+func _animate_kalidah_limbs(kb: CharacterBody3D, delta: float) -> void:
+	var vis := kb.get_node_or_null("Visual") as Node3D
+	if vis == null:
+		return
+	var hspd := Vector2(kb.velocity.x, kb.velocity.z).length()
+	var gt: float = float(kb.get("gait_t")) + delta * (8.5 + hspd * 1.45 if hspd > 0.25 else 2.2)
+	kb.set("gait_t", gt)
+	var amp := clampf(hspd / 4.2, 0.0, 1.15)
+	var torso := vis.get_node_or_null("TorsoPivot") as Node3D
+	var head := vis.get_node_or_null("HeadPivot") as Node3D
+	var tail := vis.get_node_or_null("TailPivot") as Node3D
+	if torso:
+		torso.position.y = (absf(sin(gt)) * 0.11 * amp) + sin(gt * 0.8) * 0.02
+		torso.rotation.x = sin(gt) * 0.09 * amp
+		torso.rotation.z = cos(gt) * 0.05 * amp
+	if head:
+		head.rotation.x = -0.06 * amp + sin(gt * 1.2) * 0.06
+		head.rotation.y = sin(gt * 0.65) * (0.14 if amp < 0.15 else 0.05)
+	if tail:
+		tail.rotation.y = sin(gt * 1.3) * (0.38 if amp > 0.15 else 0.22)
+	# Quadruped diagonal-pair / bounding gallop limb articulation (Hip + Knee lift!)
+	var leg_phases: Array[Array] = [
+		["LegFL", 0.0],
+		["LegBR", 0.25],
+		["LegFR", PI],
+		["LegBL", PI + 0.25],
+	]
+	for lp in leg_phases:
+		var hip := vis.get_node_or_null(str(lp[0])) as Node3D
+		if hip == null:
+			continue
+		var ph := gt + float(lp[1])
+		hip.rotation.x = sin(ph) * 0.68 * amp
+		var knee := hip.get_node_or_null("KneePivot") as Node3D
+		if knee:
+			# Flex knee sharply when paw swings forward/up so feet visibly clear the ground!
+			var lift := maxf(0.0, cos(ph))
+			knee.rotation.x = -lift * 0.65 * amp
 
 func _build_kalidah_visual(parent: Node3D) -> void:
-	# Baum Ch. 7: Bear body + fierce sabre-tiger head & striped flanks + long razor claws!
+	# Baum Ch. 7: Bear body + fierce sabre-tiger head & striped flanks + articulated 4-leg rig!
 	var vis := Node3D.new()
 	vis.name = "Visual"
 	parent.add_child(vis)
@@ -1167,24 +1169,55 @@ func _build_kalidah_visual(parent: Node3D) -> void:
 	claw_m.albedo_color = Color(0.94, 0.90, 0.82)
 	claw_m.roughness = 0.30
 
+	var torso := Node3D.new()
+	torso.name = "TorsoPivot"
+	vis.add_child(torso)
 	# Hulking bear ribcage & haunches + tiger stripes
-	_mi_local(vis, _sph_m(0.68, 1.30), bear_fur, Vector3(0, 0.98, 0.18), Vector3(78, 0, 0))
-	_mi_local(vis, _sph_m(0.56, 1.05), bear_fur, Vector3(0, 0.88, -0.48), Vector3(72, 0, 0))
+	_mi_local(torso, _sph_m(0.68, 1.30), bear_fur, Vector3(0, 0.98, 0.18), Vector3(78, 0, 0))
+	_mi_local(torso, _sph_m(0.56, 1.05), bear_fur, Vector3(0, 0.88, -0.48), Vector3(72, 0, 0))
 	for si in range(-2, 3):
-		_mi_local(vis, _torus_m(0.52, 0.59), tiger_fur, Vector3(0, 0.96, float(si) * 0.22), Vector3(90, 0, 0))
-	# Tiger head, striped cheek ruff, ears, glowing eyes & sabre fangs
-	_mi_local(vis, _sph_m(0.44, 0.82), tiger_fur, Vector3(0, 1.32, 0.78))
-	_mi_local(vis, _sph_m(0.26, 0.48), bear_fur, Vector3(0, 1.18, 1.08))
+		_mi_local(torso, _torus_m(0.52, 0.59), tiger_fur, Vector3(0, 0.96, float(si) * 0.22), Vector3(90, 0, 0))
+
+	# Articulated Tiger Head Pivot
+	var head := Node3D.new()
+	head.name = "HeadPivot"
+	head.position = Vector3(0, 1.24, 0.68)
+	vis.add_child(head)
+	_mi_local(head, _sph_m(0.44, 0.82), tiger_fur, Vector3(0, 0.08, 0.10))
+	_mi_local(head, _sph_m(0.26, 0.48), bear_fur, Vector3(0, -0.06, 0.40))
 	for sx in [-1.0, 1.0]:
-		_mi_local(vis, _sph_m(0.14, 0.24), tiger_fur, Vector3(float(sx) * 0.34, 1.66, 0.72))
-		_mi_local(vis, _sph_m(0.065, 0.11), eye_m, Vector3(float(sx) * 0.17, 1.40, 1.12))
-		_mi_local(vis, _cyl_m(0.01, 0.045, 0.24), claw_m, Vector3(float(sx) * 0.13, 1.02, 1.16), Vector3(180, 0, 0))
-	# 4 Muscular Bear Limbs + Razor Claws
-	for lx in [-0.46, 0.46]:
-		for lz in [-0.48, 0.44]:
-			_mi_local(vis, _cyl_m(0.18, 0.22, 0.82), bear_fur, Vector3(float(lx), 0.44, float(lz)))
-			for ci in [-0.08, 0.0, 0.08]:
-				_mi_local(vis, _cyl_m(0.008, 0.03, 0.18), claw_m, Vector3(float(lx) + float(ci), 0.08, float(lz) + 0.22), Vector3(75, 0, 0))
+		_mi_local(head, _sph_m(0.14, 0.24), tiger_fur, Vector3(float(sx) * 0.34, 0.42, 0.04))
+		_mi_local(head, _sph_m(0.065, 0.11), eye_m, Vector3(float(sx) * 0.17, 0.16, 0.44))
+		_mi_local(head, _cyl_m(0.01, 0.045, 0.24), claw_m, Vector3(float(sx) * 0.13, -0.22, 0.48), Vector3(180, 0, 0))
+
+	# Articulated Whipping Tiger Tail Pivot
+	var tail := Node3D.new()
+	tail.name = "TailPivot"
+	tail.position = Vector3(0, 0.92, -0.88)
+	vis.add_child(tail)
+	_mi_local(tail, _cyl_m(0.05, 0.10, 0.92), tiger_fur, Vector3(0, 0.06, -0.42), Vector3(76, 0, 0))
+
+	# 4 Articulated Two-Segment Muscular Bear Limbs (HipPivot -> Upper -> KneePivot -> Lower + Razor Claws!)
+	var leg_specs: Array[Array] = [
+		["LegFL", -0.46, 0.44],
+		["LegFR", 0.46, 0.44],
+		["LegBL", -0.46, -0.48],
+		["LegBR", 0.46, -0.48],
+	]
+	for ls in leg_specs:
+		var hip := Node3D.new()
+		hip.name = str(ls[0])
+		hip.position = Vector3(float(ls[1]), 0.86, float(ls[2]))
+		vis.add_child(hip)
+		_mi_local(hip, _cyl_m(0.18, 0.21, 0.46), bear_fur, Vector3(0, -0.22, 0))
+		var knee := Node3D.new()
+		knee.name = "KneePivot"
+		knee.position = Vector3(0, -0.44, 0)
+		hip.add_child(knee)
+		_mi_local(knee, _cyl_m(0.16, 0.19, 0.44), bear_fur, Vector3(0, -0.20, 0))
+		_mi_local(knee, _sph_m(0.17, 0.22), bear_fur, Vector3(0, -0.38, 0.06))
+		for ci in [-0.08, 0.0, 0.08]:
+			_mi_local(knee, _cyl_m(0.008, 0.03, 0.18), claw_m, Vector3(float(ci), -0.38, 0.22), Vector3(75, 0, 0))
 
 func _mi_local(p: Node3D, m: Mesh, mat: Material, pos: Vector3, rot: Vector3 = Vector3.ZERO) -> void:
 	var mi := MeshInstance3D.new()
