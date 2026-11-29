@@ -22,6 +22,8 @@ const SPAWN_POS := Vector3(0.0, 0.08, -88.0)
 const CHASM1_BRINK := Vector3(0.0, 0.08, -32.0)
 const CHASM1_LAND := Vector3(0.0, 0.08, -17.5)
 const PINE_POS := Vector3(2.8, 0.0, 34.0)
+const CHASM2_NORTH_BRINK := Vector3(0.0, 0.08, 33.4)
+const CHASM2_SOUTH_BRINK := Vector3(0.0, 0.08, 49.4)
 const POPPY_GATE := Vector3(0.0, 0.08, 90.0)
 
 enum Beat {
@@ -42,6 +44,8 @@ var beat: Beat = Beat.CHASM_COUNSEL
 
 var _counsel_idx: int = 0
 var _counsel_done: bool = false
+var _chasm2_counsel_idx: int = 0
+var _chasm2_counsel_done: bool = false
 var _pine_felled: bool = false
 var _pine_pivot: Node3D = null
 var _pine_bridge_body: StaticBody3D = null
@@ -52,7 +56,18 @@ var _leap_cam: Camera3D = null
 var _leap_prev_cam: Camera3D = null
 var _leap_t: float = 0.0
 var _leap_dir_south: bool = true
+var _leap_lion_start: Vector3 = Vector3.ZERO
+var _leap_lion_takeoff: Vector3 = Vector3.ZERO
+var _leap_lion_dest: Vector3 = Vector3.ZERO
+var _leap_lion_roared: bool = false
+var _leap_lion_landed: bool = false
 var _leap_actors: Array[Dictionary] = []
+var _log_cutscene_active: bool = false
+var _log_cam: Camera3D = null
+var _log_prev_cam: Camera3D = null
+var _log_t: float = 0.0
+var _log_dir_south: bool = true
+var _log_actors: Array[Dictionary] = []
 var _kalidahs: Array[CharacterBody3D] = []
 var _kalidah_kills: int = 0
 var _going: bool = false
@@ -61,9 +76,16 @@ const COUNSEL_LINES := [
 	"Dorothy: \"Oh! Look how deep that rocky gorge is — the Yellow Brick Road breaks right off at the cliff!\"",
 	"Scarecrow: \"Wait — let me think with these new straw brains of mine. None of us can fly, so someone must carry us across.\"",
 	"Tin Man: \"Even with my axe I couldn't chop enough stone to fill a chasm that wide.\"",
-	"Scarecrow: \"Then the Lion must leap across on his strong legs, carrying us one by one on his back!\"",
+	"Scarecrow: \"Then the Lion must leap across on his strong legs, carrying us all on his back!\"",
 	"Lion: \"M-me?! I am terribly afraid of falling into that dark gulf… Still, if you hold fast to my mane, I suppose I must try!\"",
-	"Dorothy: \"Good, brave Lion! Step up to the brink (E) — or switch to Lion [4] and pounce right across!\"",
+	"Dorothy: \"Good, brave Lion! Switch to the Lion [4 / Tab] and press E at the brink so we can grab your mane and leap across!\"",
+]
+
+const CHASM2_COUNSEL_LINES := [
+	"Dorothy: \"Another great chasm — and this one has a roaring river far below! It's way too wide even for the Lion to jump.\"",
+	"Scarecrow: \"Look at that towering pine right on the edge of the cliff! If we chop it cleanly, it will fall straight across as a timber bridge.\"",
+	"Lion: \"My paws won't fell a tree that thick — this is a job for a steady heart and a sharp axe!\"",
+	"Tin Man: \"Stand back, friends! Switch to me [3 / Tab] and press E (or F) at the pine so I can chop our bridge across the gorge!\"",
 ]
 
 func _enter_tree() -> void:
@@ -108,6 +130,9 @@ func _process(delta: float) -> void:
 	if _leap_cutscene_active:
 		_tick_leap_cutscene(delta)
 		return
+	if _log_cutscene_active:
+		_tick_log_cutscene(delta)
+		return
 	_tick_kalidahs(delta)
 	_update_compass()
 	var actor := _lead()
@@ -116,12 +141,13 @@ func _process(delta: float) -> void:
 
 	# Auto-recover if anyone ever slips below canyon rim
 	var party_n := get_node_or_null("/root/Party")
+	var cur_lead_id: StringName = party_n.call("leader_id") if (party_n and party_n.has_method("leader_id")) else &"dorothy"
 	if party_n and party_n.has_method("each_member"):
 		for m in party_n.call("each_member"):
 			if m is CharacterBody3D and is_instance_valid(m):
 				var mb := m as CharacterBody3D
 				if mb.global_position.y < -1.8:
-					mb.global_position = Vector3(0.0, 0.25, -34.0 if mb.global_position.z < -25.0 else (-14.5 if mb.global_position.z < 12.0 else 48.5))
+					mb.global_position = Vector3(0.0, 0.25, -34.0 if mb.global_position.z < -25.0 else (-14.5 if mb.global_position.z < 12.0 else 50.5))
 					mb.velocity = Vector3.ZERO
 
 	# Advance past Chasm 1 automatically if player crosses south of z = -13.5
@@ -134,18 +160,32 @@ func _process(delta: float) -> void:
 	var near_brink_north := Vector2(actor.global_position.x - CHASM1_BRINK.x, actor.global_position.z - CHASM1_BRINK.z).length() < 6.2 and actor.global_position.z < -26.0
 	var near_brink_south := Vector2(actor.global_position.x - CHASM1_LAND.x, actor.global_position.z - CHASM1_LAND.z).length() < 5.5 and actor.global_position.z > -24.0
 	var near_brink := near_brink_north or (beat == Beat.CHASM_COUNSEL and _counsel_idx > 0 and not _counsel_done)
-	var near_pine := not _pine_felled and actor.global_position.distance_to(PINE_POS) < 4.5
+	var near_chasm2_north := (Vector2(actor.global_position.x - CHASM2_NORTH_BRINK.x, actor.global_position.z - CHASM2_NORTH_BRINK.z).length() < 6.2 or actor.global_position.distance_to(PINE_POS) < 5.2) and actor.global_position.z < 40.0
+	var near_chasm2_south := Vector2(actor.global_position.x - CHASM2_SOUTH_BRINK.x, actor.global_position.z - CHASM2_SOUTH_BRINK.z).length() < 6.0 and actor.global_position.z > 43.0
+	var in_chasm2_counsel := _chasm2_counsel_idx > 0 and not _chasm2_counsel_done
 	var near_gate := actor.global_position.distance_to(POPPY_GATE) < 4.8
 
 	if Input.is_action_just_pressed("interact"):
 		if beat == Beat.CHASM_COUNSEL and near_brink and not _counsel_done:
 			_advance_counsel()
-		elif near_brink_north:
-			_perform_lion_chasm_leap(true)
-		elif near_brink_south:
-			_perform_lion_chasm_leap(false)
-		elif near_pine and not _pine_felled:
-			_fell_pine_bridge()
+		elif near_brink_north or near_brink_south:
+			if cur_lead_id != &"lion":
+				if hud and hud.has_method("show_toast"):
+					hud.call("show_toast", "Switch to the Cowardly Lion [4 / Tab] to leap across the Rocky Abyss!", 2.8)
+			else:
+				_perform_lion_chasm_leap(near_brink_north)
+		elif not _pine_felled and (near_chasm2_north or in_chasm2_counsel):
+			if not _chasm2_counsel_done:
+				_advance_chasm2_counsel()
+			elif cur_lead_id != &"tinman":
+				if hud and hud.has_method("show_toast"):
+					hud.call("show_toast", "Switch to the Tin Man [3 / Tab] to chop down the Towering Pine!", 2.8)
+			else:
+				_fell_pine_bridge()
+		elif _pine_felled and near_chasm2_north:
+			_perform_pine_log_crossing(true)
+		elif _pine_felled and near_chasm2_south:
+			_perform_pine_log_crossing(false)
 		elif near_gate and (beat == Beat.ROAD_TO_POPPIES or _pine_felled):
 			_go_poppy_road()
 		else:
@@ -157,11 +197,26 @@ func _process(delta: float) -> void:
 		if beat == Beat.CHASM_COUNSEL and near_brink and not _counsel_done:
 			hud.set_prompt("E  —  Hold council at the Rocky Abyss (%d/%d)" % [_counsel_idx + 1, COUNSEL_LINES.size()])
 		elif near_brink_north:
-			hud.set_prompt("E  —  Full-Party Sprint-Leap across the Rocky Abyss!")
+			if cur_lead_id == &"lion":
+				hud.set_prompt("E  —  Lion's Mane Leap across the Rocky Abyss!")
+			else:
+				hud.set_prompt("Switch to Lion [4 / Tab], then E  —  Leap across the Rocky Abyss")
 		elif near_brink_south:
-			hud.set_prompt("E  —  Leap back north across the Rocky Abyss")
-		elif near_pine and not _pine_felled:
-			hud.set_prompt("E / Tin Man [F]  —  Chop the Towering Pine across the River Gorge!")
+			if cur_lead_id == &"lion":
+				hud.set_prompt("E  —  Lion's Mane Leap back north across the Rocky Abyss")
+			else:
+				hud.set_prompt("Switch to Lion [4 / Tab], then E  —  Leap back north")
+		elif not _pine_felled and (near_chasm2_north or in_chasm2_counsel):
+			if not _chasm2_counsel_done:
+				hud.set_prompt("E  —  Hold council at the River Gorge (%d/%d)" % [_chasm2_counsel_idx + 1, CHASM2_COUNSEL_LINES.size()])
+			elif cur_lead_id == &"tinman":
+				hud.set_prompt("E / F  —  Chop down the Towering Pine (Tin Man)")
+			else:
+				hud.set_prompt("Switch to Tin Man [3 / Tab], then E / F  —  Chop down the Towering Pine")
+		elif _pine_felled and near_chasm2_north:
+			hud.set_prompt("E  —  Walk across the Fallen Pine Log bridge!")
+		elif _pine_felled and near_chasm2_south:
+			hud.set_prompt("E  —  Walk back north across the Fallen Pine Log")
 		elif near_gate:
 			hud.set_prompt("E  —  Enter the Deadly Poppy Field (Ch. VIII)")
 
@@ -195,6 +250,34 @@ func _advance_counsel() -> void:
 			p_cam.call("exit_dialogue_shot")
 		_set_beat(Beat.LEAP_CHASM)
 
+func _advance_chasm2_counsel() -> void:
+	var p_cam := get_node_or_null("/root/Party")
+	if _chasm2_counsel_idx >= CHASM2_COUNSEL_LINES.size():
+		_chasm2_counsel_done = true
+		if p_cam and p_cam.has_method("exit_dialogue_shot"):
+			p_cam.call("exit_dialogue_shot")
+		return
+	var line: String = CHASM2_COUNSEL_LINES[_chasm2_counsel_idx]
+	_chasm2_counsel_idx += 1
+	var dui := get_node_or_null("/root/DialogueUI")
+	if dui and dui.has_method("say_line"):
+		dui.say_line(line, true)
+	if p_cam and p_cam.has_method("enter_dialogue_shot") and player and tinman:
+		var sp_n: Node3D = player
+		var ls_n: Node3D = tinman
+		var rev := false
+		if line.begins_with("Scarecrow:") and scarecrow:
+			sp_n = scarecrow; ls_n = tinman; rev = true
+		elif line.begins_with("Lion:") and lion:
+			sp_n = lion; ls_n = tinman; rev = false
+		elif line.begins_with("Tin Man:"):
+			sp_n = tinman; ls_n = player; rev = true
+		p_cam.call("enter_dialogue_shot", sp_n, ls_n, rev)
+	if _chasm2_counsel_idx >= CHASM2_COUNSEL_LINES.size():
+		_chasm2_counsel_done = true
+		if p_cam and p_cam.has_method("exit_dialogue_shot"):
+			p_cam.call("exit_dialogue_shot")
+
 func _collect_all_leap_members() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	for cand in [player, lion, scarecrow, tinman]:
@@ -211,11 +294,18 @@ func _set_chasm1_barrier_enabled(enabled: bool) -> void:
 			if c is CollisionShape3D:
 				(c as CollisionShape3D).set_deferred("disabled", not enabled)
 
-## Spyro: Year of the Dragon-style Dynamic 360° Action Cutscene!
-## Sweeping cinematic camera orbits across the jagged Rocky Abyss as Dorothy, Lion, Scarecrow,
-## Tin Man, and Toto sprint-charge the cliff edge and launch in a staggered parabolic leap across!
+func _set_chasm2_barrier_enabled(enabled: bool) -> void:
+	if _chasm2_barrier:
+		for c in _chasm2_barrier.get_children():
+			if c is CollisionShape3D:
+				(c as CollisionShape3D).set_deferred("disabled", not enabled)
+
+## Spyro: Year of the Dragon-style Dynamic 360° Lion's Mane Leap Vignette!
+## Faithful to Baum Ch. 7: Dorothy, Scarecrow, Tin Man, and Toto climb onto & hold fast to the
+## Cowardly Lion's golden mane/back, and ONLY the Lion sprints and leaps heroically across the
+## jagged Rocky Abyss while the sweeping 360° camera orbits them mid-air!
 func _perform_lion_chasm_leap(going_south: bool = true) -> void:
-	if _leap_cutscene_active:
+	if _leap_cutscene_active or _log_cutscene_active:
 		return
 	var p_cam := get_node_or_null("/root/Party")
 	if p_cam and p_cam.has_method("exit_dialogue_shot"):
@@ -227,12 +317,12 @@ func _perform_lion_chasm_leap(going_south: bool = true) -> void:
 	var dir_z := 1.0 if going_south else -1.0
 	var face_yaw := PI if going_south else 0.0
 
-	var land_offsets := [
-		Vector3(0.0, 0.0, 0.4 * dir_z),
-		Vector3(1.9, 0.0, -1.2 * dir_z),
-		Vector3(-1.9, 0.0, -1.2 * dir_z),
-		Vector3(-1.7, 0.0, -3.0 * dir_z),
-		Vector3(1.35, 0.0, 0.0),
+	var land_offsets: Array[Vector3] = [
+		Vector3(-1.85, 0.0, -0.6 * dir_z),
+		Vector3(0.0, 0.0, 0.6 * dir_z),
+		Vector3(1.85, 0.0, -0.6 * dir_z),
+		Vector3(-1.65, 0.0, -2.5 * dir_z),
+		Vector3(1.45, 0.0, -2.1 * dir_z),
 	]
 
 	if DisplayServer.get_name() in ["headless", "Dummy"]:
@@ -246,28 +336,57 @@ func _perform_lion_chasm_leap(going_south: bool = true) -> void:
 	_leap_cutscene_active = true
 	_leap_t = 0.0
 	_leap_dir_south = going_south
+	_leap_lion_roared = false
+	_leap_lion_landed = false
 	_leap_actors.clear()
 	_set_chasm1_barrier_enabled(false)
 
-	var fx := get_node_or_null("/root/CombatFx")
-	if fx and fx.has_method("roar_shockwave") and lion:
-		fx.call("roar_shockwave", self, launch_base + Vector3(0.0, 0.5, 0.0), Vector3(0.0, 0.0, dir_z), 4.6)
+	_leap_lion_start = launch_base + Vector3(0.0, 0.0, -3.4 * dir_z)
+	_leap_lion_takeoff = launch_base + Vector3(0.0, 0.0, 0.4 * dir_z)
+	_leap_lion_dest = land_base + Vector3(0.0, 0.0, 0.6 * dir_z)
+
+	if lion and is_instance_valid(lion):
+		lion.global_position = _leap_lion_start
+		lion.velocity = Vector3.ZERO
+		var lvis := lion.get_node_or_null("Visual") as Node3D
+		if lvis:
+			lvis.rotation.y = face_yaw
+
 	var dui := get_node_or_null("/root/DialogueUI")
 	if dui:
 		if dui.has_method("say"):
-			dui.call("say", "Dorothy", "On three, everyone — sprint and LEAP together!", true, 2.1)
+			dui.call("say", "Lion", "Hold fast to my mane, everyone — ROOOAR! Over the abyss we go!", true, 2.4)
 		if dui.has_method("set_cinema_letterbox"):
 			dui.call("set_cinema_letterbox", true)
 
-	var lane_xs: Array[float] = [-1.4, 1.4, -0.5, 0.7, 1.95]
-	for i in range(members.size()):
-		var m := members[i]
-		var lane_x: float = lane_xs[mini(i, lane_xs.size() - 1)]
-		var run_start := launch_base + Vector3(lane_x, 0.0, -3.2 * dir_z)
-		var takeoff := launch_base + Vector3(lane_x * 0.85, 0.0, 0.4 * dir_z)
-		var land_off: Vector3 = land_offsets[mini(i, land_offsets.size() - 1)]
-		var dest: Vector3 = land_base + land_off
-		m.global_position = run_start
+	# Riders (Dorothy, Scarecrow, Tin Man, Toto) approach from beside the Lion, grab onto his mane/back,
+	# ride securely on him across the abyss, then hop off into clean formation on the far road!
+	var rider_starts: Array[Vector3] = [
+		launch_base + Vector3(-2.1, 0.0, -3.6 * dir_z),
+		launch_base + Vector3(2.1, 0.0, -3.6 * dir_z),
+		launch_base + Vector3(-1.8, 0.0, -5.0 * dir_z),
+		launch_base + Vector3(1.6, 0.0, -2.8 * dir_z),
+	]
+	var ride_offsets: Array[Vector3] = [
+		Vector3(0.0, 0.96, 0.22 * dir_z),     # Dorothy gripping the golden mane right behind Lion's shoulders!
+		Vector3(-0.34, 0.90, -0.22 * dir_z),  # Scarecrow clutching left flank of mane/back!
+		Vector3(0.34, 0.90, -0.26 * dir_z),   # Tin Man clutching right flank of back!
+		Vector3(0.0, 1.18, 0.56 * dir_z),     # Toto nestled right at the front of the Lion's mane!
+	]
+	var rider_dests: Array[Vector3] = [
+		land_base + Vector3(-1.85, 0.0, -0.5 * dir_z),
+		land_base + Vector3(1.90, 0.0, -0.5 * dir_z),
+		land_base + Vector3(-1.65, 0.0, -2.5 * dir_z),
+		land_base + Vector3(1.35, 0.0, 0.2 * dir_z),
+	]
+	var r_idx := 0
+	for m in members:
+		if m == lion:
+			continue
+		var r_start: Vector3 = rider_starts[mini(r_idx, rider_starts.size() - 1)]
+		var r_off: Vector3 = ride_offsets[mini(r_idx, ride_offsets.size() - 1)]
+		var r_dst: Vector3 = rider_dests[mini(r_idx, rider_dests.size() - 1)]
+		m.global_position = r_start
 		if m is CharacterBody3D:
 			(m as CharacterBody3D).velocity = Vector3.ZERO
 		var vis := m.get_node_or_null("Visual") as Node3D
@@ -276,15 +395,12 @@ func _perform_lion_chasm_leap(going_south: bool = true) -> void:
 		_leap_actors.append({
 			"node": m,
 			"vis": vis,
-			"run_start": run_start,
-			"takeoff": takeoff,
-			"dest": dest,
-			"delay": float(i) * 0.17,
-			"peak_h": 4.4 + float(i % 2) * 0.75,
-			"took_off": false,
-			"landed": false,
+			"start": r_start,
+			"ride_off": r_off,
+			"dest": r_dst,
 			"face_yaw": face_yaw,
 		})
+		r_idx += 1
 
 	var vp := get_viewport()
 	_leap_prev_cam = vp.get_camera_3d() if vp else null
@@ -294,100 +410,125 @@ func _perform_lion_chasm_leap(going_south: bool = true) -> void:
 	_leap_cam.near = 0.08
 	_leap_cam.far = 420.0
 	add_child(_leap_cam)
-	_leap_cam.global_position = Vector3(-9.5, 4.2, launch_base.z - 4.5 * dir_z)
-	_leap_cam.look_at(launch_base + Vector3(0.0, 1.4, 2.0 * dir_z), Vector3.UP)
+	_leap_cam.global_position = Vector3(-8.5, 3.8, launch_base.z - 5.2 * dir_z)
+	_leap_cam.look_at(_leap_lion_start + Vector3(0.0, 1.2, 0.0), Vector3.UP)
 	_leap_cam.current = true
 
 func _tick_leap_cutscene(delta: float) -> void:
 	_leap_t += delta
-	var run_dur := 0.28
-	var air_dur := 0.82
+	var mount_dur := 0.45
+	var run_dur := 0.34
+	var air_dur := 0.90
+	var dismount_dur := 0.48
 	var fx := get_node_or_null("/root/CombatFx")
-	var focus_sum := Vector3.ZERO
-	var focus_cnt := 0
-	var all_landed := true
+	var dir_z := 1.0 if _leap_dir_south else -1.0
+	var face_yaw := PI if _leap_dir_south else 0.0
 
+	var lion_pos := _leap_lion_start
+	var lion_pitch := 0.0
+	var lion_spd := 0.0
+
+	if _leap_t < mount_dur:
+		# Phase 1: Lion braces low while Dorothy, Scarecrow, Tin Man & Toto hop onto his mane/back!
+		lion_pos = _leap_lion_start
+		lion_pitch = 0.10
+		lion_spd = 0.0
+	elif _leap_t < mount_dur + run_dur:
+		# Phase 2: Mighty roar + Lion sprint-charges the cliff edge carrying everyone!
+		if not _leap_lion_roared:
+			_leap_lion_roared = true
+			if fx:
+				if fx.has_method("roar_shockwave"):
+					fx.call("roar_shockwave", self, _leap_lion_start + Vector3(0.0, 0.65, 0.0), Vector3(0.0, 0.0, dir_z), 4.6)
+				if fx.has_method("ring"):
+					fx.call("ring", self, _leap_lion_start + Vector3(0.0, 0.15, 0.0), Color(1.0, 0.86, 0.36), 2.6, 0.42)
+		var u := clampf((_leap_t - mount_dur) / run_dur, 0.0, 1.0)
+		lion_pos = _leap_lion_start.lerp(_leap_lion_takeoff, u)
+		lion_pitch = -0.16
+		lion_spd = 11.5
+	elif _leap_t < mount_dur + run_dur + air_dur:
+		# Phase 3: ONLY the Lion leaps high across the Rocky Abyss with the whole party clinging to his mane!
+		var u := clampf((_leap_t - mount_dur - run_dur) / air_dur, 0.0, 1.0)
+		if u < 0.08 and fx and fx.has_method("blink_afterimage") and lion and is_instance_valid(lion):
+			fx.call("blink_afterimage", lion, _leap_lion_takeoff, Vector3(0.0, 0.0, dir_z), face_yaw)
+		var horiz := _leap_lion_takeoff.lerp(_leap_lion_dest, u)
+		var arc_y := 4.0 * 5.4 * u * (1.0 - u)
+		lion_pos = Vector3(horiz.x, lerpf(_leap_lion_takeoff.y, _leap_lion_dest.y, u) + arc_y, horiz.z)
+		lion_pitch = lerpf(-0.36, 0.26, u)
+		lion_spd = 12.5
+	else:
+		# Phase 4: Thunderous landing + companions hop cleanly off the Lion's back into formation!
+		lion_pos = _leap_lion_dest
+		lion_pitch = 0.0
+		lion_spd = 0.0
+		if not _leap_lion_landed:
+			_leap_lion_landed = true
+			if fx and fx.has_method("ring"):
+				fx.call("ring", self, _leap_lion_dest + Vector3(0.0, 0.15, 0.0), Color(1.0, 0.88, 0.42), 3.4, 0.48)
+
+	if lion and is_instance_valid(lion):
+		lion.global_position = lion_pos
+		var lvis := lion.get_node_or_null("Visual") as Node3D
+		if lvis:
+			lvis.rotation.y = face_yaw
+			lvis.rotation.x = lion_pitch
+		var lbody := lion.get_node_or_null("Visual/Body")
+		if lbody and lbody.has_method("set_locomotion"):
+			lbody.call("set_locomotion", lion_spd, delta)
+
+	# Position every rider: mount onto Lion's mane -> cling tightly during leap -> hop off cleanly on landing!
 	for entry in _leap_actors:
 		var m := entry["node"] as Node3D
 		if m == null or not is_instance_valid(m):
 			continue
 		var vis := entry["vis"] as Node3D
-		var local_t := _leap_t - float(entry["delay"])
-		var run_start: Vector3 = entry["run_start"]
-		var takeoff: Vector3 = entry["takeoff"]
-		var dest: Vector3 = entry["dest"]
-		var peak_h: float = float(entry["peak_h"])
-		var face_yaw: float = float(entry["face_yaw"])
-
-		if local_t < 0.0:
-			all_landed = false
-			m.global_position = run_start
-		elif local_t < run_dur:
-			# Energetic sprint-charge approach toward the chasm rim!
-			all_landed = false
-			var u := clampf(local_t / run_dur, 0.0, 1.0)
-			m.global_position = run_start.lerp(takeoff, u)
+		var r_start: Vector3 = entry["start"]
+		var r_off: Vector3 = entry["ride_off"]
+		var r_dst: Vector3 = entry["dest"]
+		if _leap_t < mount_dur:
+			var mu := clampf(_leap_t / mount_dur, 0.0, 1.0)
+			var hop_y := sin(mu * PI) * 0.85
+			var mount_pt := _leap_lion_start + r_off
+			m.global_position = r_start.lerp(mount_pt, mu) + Vector3(0.0, hop_y, 0.0)
 			if vis:
 				vis.rotation.y = face_yaw
-				vis.rotation.x = -0.18
-			var body_n := m.get_node_or_null("Visual/Body")
-			if body_n and body_n.has_method("set_locomotion"):
-				body_n.call("set_locomotion", 9.5, delta)
-		elif local_t < run_dur + air_dur:
-			all_landed = false
-			if not bool(entry["took_off"]):
-				entry["took_off"] = true
-				if fx:
-					if fx.has_method("ring"):
-						fx.call("ring", self, takeoff + Vector3(0.0, 0.15, 0.0), Color(0.98, 0.88, 0.48), 2.1, 0.36)
-					if fx.has_method("blink_afterimage"):
-						var jump_dir := (dest - takeoff).normalized()
-						fx.call("blink_afterimage", m, takeoff, jump_dir, face_yaw)
-			var u := clampf((local_t - run_dur) / air_dur, 0.0, 1.0)
-			var horiz := takeoff.lerp(dest, u)
-			var arc_y := 4.0 * peak_h * u * (1.0 - u)
-			m.global_position = Vector3(horiz.x, lerpf(takeoff.y, dest.y, u) + arc_y, horiz.z)
+				vis.rotation.x = -0.20 * mu
+		elif _leap_t < mount_dur + run_dur + air_dur:
+			# Clinging securely onto the Lion's mane & back as HE carries them across the abyss!
+			m.global_position = lion_pos + r_off
 			if vis:
 				vis.rotation.y = face_yaw
-				vis.rotation.x = lerpf(-0.34, 0.24, u)
-			var body_n := m.get_node_or_null("Visual/Body")
-			if body_n and body_n.has_method("set_locomotion"):
-				body_n.call("set_locomotion", 11.0, delta)
+				vis.rotation.x = -0.28 + lion_pitch * 0.55
+			var rbody := m.get_node_or_null("Visual/Body")
+			if rbody and rbody.has_method("set_locomotion"):
+				rbody.call("set_locomotion", 0.0, delta)
 		else:
-			if not bool(entry["landed"]):
-				entry["landed"] = true
-				m.global_position = dest
-				if vis:
-					vis.rotation.y = face_yaw
-					vis.rotation.x = 0.0
-				if fx and fx.has_method("ring"):
-					fx.call("ring", self, dest + Vector3(0.0, 0.12, 0.0), Color(0.96, 0.84, 0.42), 2.2, 0.38)
-				var body_n := m.get_node_or_null("Visual/Body")
-				if body_n and body_n.has_method("set_locomotion"):
-					body_n.call("set_locomotion", 0.0, delta)
-		focus_sum += m.global_position
-		focus_cnt += 1
+			var du := clampf((_leap_t - mount_dur - run_dur - air_dur) / dismount_dur, 0.0, 1.0)
+			var dismount_hop := sin(du * PI) * 0.72
+			var ride_end := _leap_lion_dest + r_off
+			m.global_position = ride_end.lerp(r_dst, du) + Vector3(0.0, dismount_hop, 0.0)
+			if vis:
+				vis.rotation.y = face_yaw
+				vis.rotation.x = 0.0
 
-	# Spyro-style dynamic 360° sweeping orbit camera tracking the soaring party across the gorge!
-	if _leap_cam and is_instance_valid(_leap_cam) and focus_cnt > 0:
-		var center := focus_sum / float(focus_cnt)
-		var total_est := run_dur + air_dur + float(maxi(_leap_actors.size() - 1, 0)) * 0.17 + 0.45
-		var cam_u := clampf(_leap_t / total_est, 0.0, 1.0)
-		var orbit_ang := lerpf(-2.15, 0.85, cam_u) if _leap_dir_south else lerpf(1.0, -2.0, cam_u)
-		var orbit_rad := lerpf(12.2, 8.8, sin(cam_u * PI))
-		var cam_y := lerpf(4.6, 3.2, cam_u) + sin(cam_u * PI) * 2.1
+	# Sweeping 360° Spyro-style dynamic orbit camera tracking the Lion & riders across the abyss!
+	var total_dur := mount_dur + run_dur + air_dur + dismount_dur + 0.35
+	if _leap_cam and is_instance_valid(_leap_cam):
+		var cam_u := clampf(_leap_t / total_dur, 0.0, 1.0)
+		var orbit_ang := lerpf(-2.10, 0.85, cam_u) if _leap_dir_south else lerpf(1.05, -1.95, cam_u)
+		var orbit_rad := lerpf(11.4, 8.2, sin(cam_u * PI))
+		var cam_y := lerpf(3.9, 3.0, cam_u) + sin(cam_u * PI) * 2.2
 		var target_cam := Vector3(
-			center.x + cos(orbit_ang) * orbit_rad,
+			lion_pos.x + cos(orbit_ang) * orbit_rad,
 			cam_y,
-			center.z + sin(orbit_ang) * orbit_rad
+			lion_pos.z + sin(orbit_ang) * orbit_rad
 		)
-		_leap_cam.global_position = _leap_cam.global_position.lerp(target_cam, clampf(delta * 5.2, 0.0, 1.0))
-		var look_pt := center + Vector3(0.0, 1.15, 0.0)
+		_leap_cam.global_position = _leap_cam.global_position.lerp(target_cam, clampf(delta * 5.6, 0.0, 1.0))
+		var look_pt := lion_pos + Vector3(0.0, 1.25, 0.0)
 		if _leap_cam.global_position.distance_to(look_pt) > 0.15:
 			_leap_cam.look_at(look_pt, Vector3.UP)
 
-	var finish_t := run_dur + air_dur + float(maxi(_leap_actors.size() - 1, 0)) * 0.17 + 0.50
-	if all_landed and _leap_t >= finish_t:
+	if _leap_t >= total_dur:
 		_end_leap_cutscene()
 
 func _end_leap_cutscene() -> void:
@@ -408,14 +549,192 @@ func _end_leap_cutscene() -> void:
 	if _leap_dir_south and beat in [Beat.CHASM_COUNSEL, Beat.LEAP_CHASM]:
 		_set_beat(Beat.KALIDAH_AMBUSH)
 
+## Spyro-style Dynamic 360° Fallen Pine-Log Crossing Vignette!
+## Once Tin Man has felled the pine, ANY character can press E on either brink to walk the entire
+## party single-file cleanly along the top of the fallen timber log across the roaring river gorge!
+func _perform_pine_log_crossing(going_south: bool = true) -> void:
+	if _log_cutscene_active or _leap_cutscene_active or not _pine_felled:
+		return
+	var p_cam := get_node_or_null("/root/Party")
+	if p_cam and p_cam.has_method("exit_dialogue_shot"):
+		p_cam.call("exit_dialogue_shot")
+
+	var members := _collect_all_leap_members()
+	var start_z := 33.4 if going_south else 49.4
+	var end_z := 49.4 if going_south else 33.4
+	var dir_z := 1.0 if going_south else -1.0
+	var face_yaw := PI if going_south else 0.0
+	var land_base := CHASM2_SOUTH_BRINK if going_south else CHASM2_NORTH_BRINK
+
+	var land_offsets: Array[Vector3] = [
+		Vector3(0.0, 0.0, 1.4 * dir_z),
+		Vector3(1.85, 0.0, 0.4 * dir_z),
+		Vector3(-1.85, 0.0, 0.4 * dir_z),
+		Vector3(-1.65, 0.0, -1.2 * dir_z),
+		Vector3(1.35, 0.0, 1.5 * dir_z),
+	]
+
+	if DisplayServer.get_name() in ["headless", "Dummy"]:
+		for i in range(members.size()):
+			var off: Vector3 = land_offsets[mini(i, land_offsets.size() - 1)]
+			members[i].global_position = land_base + off
+		return
+
+	_log_cutscene_active = true
+	_log_t = 0.0
+	_log_dir_south = going_south
+	_log_actors.clear()
+	_set_chasm2_barrier_enabled(false)
+
+	var dui := get_node_or_null("/root/DialogueUI")
+	if dui:
+		if dui.has_method("say"):
+			dui.call("say", "Dorothy", "Single file across the pine trunk — don't look down at the rapids!", true, 2.5)
+		if dui.has_method("set_cinema_letterbox"):
+			dui.call("set_cinema_letterbox", true)
+
+	for i in range(members.size()):
+		var m := members[i]
+		var queue_start := Vector3(0.0, 0.08, start_z - float(i) * 1.35 * dir_z)
+		var log_entry := Vector3(0.0, 0.72, start_z + 0.8 * dir_z)
+		var log_exit := Vector3(0.0, 0.72, end_z - 0.8 * dir_z)
+		var dst_off: Vector3 = land_offsets[mini(i, land_offsets.size() - 1)]
+		var dest := land_base + dst_off
+		m.global_position = queue_start
+		if m is CharacterBody3D:
+			(m as CharacterBody3D).velocity = Vector3.ZERO
+		var vis := m.get_node_or_null("Visual") as Node3D
+		if vis:
+			vis.rotation.y = face_yaw
+		_log_actors.append({
+			"node": m,
+			"vis": vis,
+			"queue_start": queue_start,
+			"log_entry": log_entry,
+			"log_exit": log_exit,
+			"dest": dest,
+			"delay": float(i) * 0.28,
+			"face_yaw": face_yaw,
+		})
+
+	var vp := get_viewport()
+	_log_prev_cam = vp.get_camera_3d() if vp else null
+	_log_cam = Camera3D.new()
+	_log_cam.name = "PineLogActionCam"
+	_log_cam.fov = 48.0
+	_log_cam.near = 0.08
+	_log_cam.far = 420.0
+	add_child(_log_cam)
+	_log_cam.global_position = Vector3(-9.5, 4.4, start_z)
+	_log_cam.look_at(Vector3(0.0, 1.1, 41.5), Vector3.UP)
+	_log_cam.current = true
+
+func _tick_log_cutscene(delta: float) -> void:
+	_log_t += delta
+	var step_on_dur := 0.26
+	var walk_log_dur := 1.35
+	var step_off_dur := 0.34
+	var focus_sum := Vector3.ZERO
+	var focus_cnt := 0
+	var all_done := true
+
+	for entry in _log_actors:
+		var m := entry["node"] as Node3D
+		if m == null or not is_instance_valid(m):
+			continue
+		var vis := entry["vis"] as Node3D
+		var local_t := _log_t - float(entry["delay"])
+		var q_start: Vector3 = entry["queue_start"]
+		var l_entry: Vector3 = entry["log_entry"]
+		var l_exit: Vector3 = entry["log_exit"]
+		var dest: Vector3 = entry["dest"]
+		var face_yaw: float = float(entry["face_yaw"])
+		var body_n := m.get_node_or_null("Visual/Body")
+
+		if local_t < 0.0:
+			all_done = false
+			m.global_position = q_start
+		elif local_t < step_on_dur:
+			all_done = false
+			var u := clampf(local_t / step_on_dur, 0.0, 1.0)
+			m.global_position = q_start.lerp(l_entry, u) + Vector3(0.0, sin(u * PI) * 0.22, 0.0)
+			if vis:
+				vis.rotation.y = face_yaw
+				vis.rotation.z = 0.0
+			if body_n and body_n.has_method("set_locomotion"):
+				body_n.call("set_locomotion", 5.5, delta)
+		elif local_t < step_on_dur + walk_log_dur:
+			# Carefully walking single-file right along the top of the fallen pine trunk!
+			all_done = false
+			var u := clampf((local_t - step_on_dur) / walk_log_dur, 0.0, 1.0)
+			m.global_position = l_entry.lerp(l_exit, u)
+			if vis:
+				vis.rotation.y = face_yaw
+				vis.rotation.z = sin(_log_t * 7.5 + float(entry["delay"]) * 4.0) * 0.06
+			if body_n and body_n.has_method("set_locomotion"):
+				body_n.call("set_locomotion", 6.2, delta)
+		elif local_t < step_on_dur + walk_log_dur + step_off_dur:
+			all_done = false
+			var u := clampf((local_t - step_on_dur - walk_log_dur) / step_off_dur, 0.0, 1.0)
+			m.global_position = l_exit.lerp(dest, u) + Vector3(0.0, sin(u * PI) * 0.18, 0.0)
+			if vis:
+				vis.rotation.y = face_yaw
+				vis.rotation.z = 0.0
+			if body_n and body_n.has_method("set_locomotion"):
+				body_n.call("set_locomotion", 5.0, delta)
+		else:
+			m.global_position = dest
+			if vis:
+				vis.rotation.y = face_yaw
+				vis.rotation.z = 0.0
+			if body_n and body_n.has_method("set_locomotion"):
+				body_n.call("set_locomotion", 0.0, delta)
+		focus_sum += m.global_position
+		focus_cnt += 1
+
+	var total_est := step_on_dur + walk_log_dur + step_off_dur + float(maxi(_log_actors.size() - 1, 0)) * 0.28 + 0.35
+	if _log_cam and is_instance_valid(_log_cam) and focus_cnt > 0:
+		var center := focus_sum / float(focus_cnt)
+		var cam_u := clampf(_log_t / total_est, 0.0, 1.0)
+		var orbit_ang := lerpf(-2.25, 0.90, cam_u) if _log_dir_south else lerpf(0.95, -2.15, cam_u)
+		var orbit_rad := lerpf(11.8, 9.2, sin(cam_u * PI))
+		var cam_y := lerpf(4.6, 3.3, cam_u) + sin(cam_u * PI) * 1.4
+		var target_cam := Vector3(
+			center.x + cos(orbit_ang) * orbit_rad,
+			cam_y,
+			center.z + sin(orbit_ang) * orbit_rad
+		)
+		_log_cam.global_position = _log_cam.global_position.lerp(target_cam, clampf(delta * 4.8, 0.0, 1.0))
+		var look_pt := center + Vector3(0.0, 1.1, 0.0)
+		if _log_cam.global_position.distance_to(look_pt) > 0.15:
+			_log_cam.look_at(look_pt, Vector3.UP)
+
+	if all_done and _log_t >= total_est:
+		_end_log_cutscene()
+
+func _end_log_cutscene() -> void:
+	_log_cutscene_active = false
+	_set_chasm2_barrier_enabled(true)
+	if _log_prev_cam and is_instance_valid(_log_prev_cam):
+		_log_prev_cam.current = true
+	_log_prev_cam = null
+	if _log_cam and is_instance_valid(_log_cam):
+		_log_cam.queue_free()
+	_log_cam = null
+	var dui := get_node_or_null("/root/DialogueUI")
+	if dui and dui.has_method("set_cinema_letterbox"):
+		dui.call("set_cinema_letterbox", false)
+	var party_f := get_node_or_null("/root/Party")
+	if party_f and party_f.has_method("face_all_forward"):
+		party_f.call("face_all_forward", PI if _log_dir_south else 0.0)
+
 func _fell_pine_bridge() -> void:
 	if _pine_felled:
 		return
 	_pine_felled = true
-	if _chasm2_barrier:
-		for c in _chasm2_barrier.get_children():
-			if c is CollisionShape3D:
-				(c as CollisionShape3D).set_deferred("disabled", true)
+	_chasm2_counsel_done = true
+	# Keep _chasm2_barrier SOLID so nobody can walk across the empty river gorge beside the fallen pine log!
+	# Crossing the fallen pine log happens cleanly via the 360° Timber-Log Crossing vignette on [E]!
 	if _pine_bridge_body:
 		for c in _pine_bridge_body.get_children():
 			if c is CollisionShape3D:
@@ -431,7 +750,7 @@ func _fell_pine_bridge() -> void:
 			tw.tween_property(_pine_pivot, "rotation_degrees:x", 90.0, 0.85).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	var dui := get_node_or_null("/root/DialogueUI")
 	if dui and dui.has_method("say_line"):
-		dui.say_line("Tin Man: \"TIMBER! Cross quickly, friends — my axe has bridged the gulf!\"", true)
+		dui.say_line("Tin Man: \"TIMBER! Press E at the fallen pine trunk so we can all walk across the bridge!\"", true)
 	var sm := get_node_or_null("/root/SaveManager")
 	if sm and sm.has_method("add_desire"):
 		sm.call("add_desire", 20, "Kalidah Pine Bridge")
@@ -450,7 +769,7 @@ func _set_beat(next: Beat) -> void:
 		Beat.CHASM_COUNSEL:
 			hud.set_objective("Follow the Yellow Brick Road south through the dark forest to the First Great Chasm (E).")
 		Beat.LEAP_CHASM:
-			hud.set_objective("Press E at the Rocky Abyss brink for the full-party Sprint-Leap across!")
+			hud.set_objective("Switch to the Cowardly Lion [4 / Tab] and press E at the Rocky Abyss brink to leap across!")
 		Beat.KALIDAH_AMBUSH:
 			if _kalidah_kills >= _kalidahs.size():
 				_set_beat(Beat.FELL_PINE)
@@ -460,9 +779,9 @@ func _set_beat(next: Beat) -> void:
 			if _pine_felled:
 				_set_beat(Beat.ROAD_TO_POPPIES)
 				return
-			hud.set_objective("A Second Great Chasm blocks the road! Chop the Towering Pine (E or Tin Man [F]) to bridge it.")
+			hud.set_objective("A Second Great Chasm blocks the road! Hold council (E), then switch to Tin Man [3 / Tab] to chop the Towering Pine!")
 		Beat.ROAD_TO_POPPIES:
-			hud.set_objective("FINAL STEP (L3a): Walk across the fallen pine bridge to the glowing Poppy Field Gate (E).")
+			hud.set_objective("FINAL STEP (L3a): Press E at the fallen pine log to walk across to the Poppy Field Gate (E).")
 
 func _go_poppy_road() -> void:
 	if _going:
@@ -608,15 +927,15 @@ func _build_world() -> void:
 		rock.position = Vector3(float(bx), 0.12, cz - 6.35)
 		add_child(rock)
 
-	# Full-width IMPASSABLE Canyon Barrier on Chasm 2 until Tin Man chops down the Towering Pine!
+	# Full-width IMPASSABLE Canyon Barrier across Chasm 2 (stays solid even after pine falls — cross via 360° Log Vignette [E]!)
 	_chasm2_barrier = StaticBody3D.new()
 	_chasm2_barrier.name = "Chasm2ImpassableBarrier"
 	_chasm2_barrier.collision_layer = 1
 	add_child(_chasm2_barrier)
-	_chasm2_barrier.global_position = Vector3(0.0, 3.0, 35.1)
+	_chasm2_barrier.global_position = Vector3(0.0, 3.0, cz)
 	var bar_col := CollisionShape3D.new()
 	var bar_sh := BoxShape3D.new()
-	bar_sh.size = Vector3(114.0, 8.0, 1.2)
+	bar_sh.size = Vector3(114.0, 8.0, 11.2)
 	bar_col.shape = bar_sh
 	_chasm2_barrier.add_child(bar_col)
 
@@ -734,7 +1053,9 @@ func _make_pine_hit_script() -> GDScript:
 	var s := GDScript.new()
 	s.source_code = """extends StaticBody3D
 func take_damage(_amount: int, _src: Vector3, tags: Dictionary = {}) -> void:
-	if bool(tags.get("armor_break", false)) or _amount >= 15:
+	var party := get_node_or_null("/root/Party")
+	var is_tin: bool = party != null and party.has_method("leader_id") and StringName(party.call("leader_id")) == &"tinman"
+	if is_tin and bool(tags.get("armor_break", false)):
 		var p := get_parent()
 		if p and p.has_method("_fell_pine_bridge"):
 			p.call("_fell_pine_bridge")

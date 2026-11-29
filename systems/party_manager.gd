@@ -35,6 +35,7 @@ var active_dialogue_listener: Node3D = null
 var _dlg_parted_bodies: Dictionary = {} # Node3D -> Vector3 (saved pre-part position)
 var _dlg_staged_npc: Node3D = null
 var _dlg_staged_party_only: bool = false
+var _dlg_stage_center: Vector3 = Vector3.ZERO
 var _dlg_front_dir: Vector3 = Vector3.BACK
 
 func is_dialogue_active() -> bool:
@@ -133,17 +134,16 @@ func _stage_party_for_dialogue(npc_node: Node3D) -> void:
 		_dlg_staged_npc = npc_node
 		_dlg_staged_party_only = false
 	else:
-		# Party-only counsel (e.g. Kalidah Wilds chasm): form an open semicircle facing inward
-		var center := Vector3.ZERO
-		for m in party_list:
-			center += m.global_position
-		center /= float(party_list.size())
+		# Party-only counsel (e.g. Kalidah Wilds chasms): evenly disperse ALL active party members
+		# around a wide 360° open circle (3.25m radius = ~3.8m apart!) facing the completely empty center
+		# so the dialogue camera always shoots from the clear interior with ZERO companion occlusion!
+		var center := lead.global_position if (lead and is_instance_valid(lead)) else party_list[0].global_position
 		center.y = base_y
 		var count := party_list.size()
-		var radius := 2.45
+		var radius := 3.25
 		for i in range(count):
 			var m := party_list[i]
-			var ang := deg_to_rad(-75.0 + (150.0 * float(i) / float(maxi(count - 1, 1))))
+			var ang := (float(i) / float(maxi(count, 1))) * TAU
 			var offset := Vector3(sin(ang), 0.0, cos(ang)) * radius
 			m.global_position = Vector3(center.x + offset.x, base_y, center.z + offset.z)
 			if m is CharacterBody3D:
@@ -151,6 +151,25 @@ func _stage_party_for_dialogue(npc_node: Node3D) -> void:
 			_face_node_toward(m, center)
 		_dlg_staged_npc = null
 		_dlg_staged_party_only = true
+		_dlg_stage_center = center
+
+func _is_sightline_blocked(speaker_node: Node3D, cam_pos: Vector3) -> bool:
+	var a := Vector2(speaker_node.global_position.x, speaker_node.global_position.z)
+	var b := Vector2(cam_pos.x, cam_pos.z)
+	var ab := b - a
+	var ab_len_sq := ab.length_squared()
+	if ab_len_sq < 0.01:
+		return false
+	for pm in _collect_stageable_party():
+		if pm == speaker_node or not is_instance_valid(pm):
+			continue
+		var p := Vector2(pm.global_position.x, pm.global_position.z)
+		if p.distance_to(b) < 1.15:
+			return true
+		var t := clampf((p - a).dot(ab) / ab_len_sq, 0.0, 1.0)
+		if t > 0.12 and p.distance_to(a + ab * t) < 1.05:
+			return true
+	return false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -194,6 +213,9 @@ func enter_dialogue_shot(speaker_node: Node3D, listener_node: Node3D, is_reverse
 
 	var sp := speaker_node.global_position
 	var lp := listener_node.global_position if (listener_node and is_instance_valid(listener_node)) else (sp + _dlg_front_dir * 3.5)
+	if _dlg_staged_party_only:
+		# In party-only counsel circles, ALWAYS shoot from the open center of the ring directly at the speaker!
+		lp = _dlg_stage_center
 	var to_listener := lp - sp
 	to_listener.y = 0.0
 	var dist := to_listener.length()
@@ -204,7 +226,7 @@ func enter_dialogue_shot(speaker_node: Node3D, listener_node: Node3D, is_reverse
 	# Tailor framing height & lens distance to speaker stature (Toto vs Lion vs Humanoid vs Giant Wizard Projection)
 	var look_y := 1.32
 	var cam_y := 1.44
-	var desired_dist := 1.85
+	var desired_dist := 1.95
 	var sp_name := speaker_node.name.to_lower()
 	var is_giant_wiz := sp_name.contains("wizard") or sp_name.contains("projection")
 	if speaker_node.is_in_group("toto") or sp_name.contains("toto"):
@@ -221,17 +243,30 @@ func enter_dialogue_shot(speaker_node: Node3D, listener_node: Node3D, is_reverse
 		_dlg_target_pos = sp + Vector3(0.0, -3.5, 18.8) + side * 1.65
 		_dlg_target_look = sp + Vector3(0.0, -2.1, 0.0)
 	else:
-		# Place the camera STRICTLY inside the open stage (< 46% of the gap toward listener)
-		# so neither the NPC (behind camera when party talks) nor companions (spread on arc) can ever occlude the shot!
-		var safe_dist := minf(desired_dist, maxf(1.20, dist * 0.46))
-		_dlg_target_pos = sp + fwd * safe_dist + side * 0.58 + Vector3(0.0, cam_y, 0.0)
-		_dlg_target_pos.y = maxf(_dlg_target_pos.y, sp.y + (0.68 if look_y < 0.8 else 1.18))
-		_dlg_target_look = sp + Vector3(0.0, look_y, 0.0) + side * 0.05
+		# Place the camera STRICTLY inside the open stage so NO companion can ever occlude the speaker!
+		var side_off := 0.26 if _dlg_staged_party_only else 0.52
+		var safe_dist := minf(desired_dist, maxf(1.35, dist * (0.64 if _dlg_staged_party_only else 0.46)))
+		var cand_pos := sp + fwd * safe_dist + side * side_off + Vector3(0.0, cam_y, 0.0)
+		cand_pos.y = maxf(cand_pos.y, sp.y + (0.68 if look_y < 0.8 else 1.18))
+		# Universal sightline-occlusion safeguard: if any non-speaking party member is near the camera
+		# or camera-to-speaker corridor, pick the cleaner side (opposite side or dead-center)!
+		if _is_sightline_blocked(speaker_node, cand_pos):
+			var alt_center := sp + fwd * safe_dist + Vector3(0.0, cand_pos.y - sp.y, 0.0)
+			var alt_opp := sp + fwd * safe_dist - side * side_off + Vector3(0.0, cand_pos.y - sp.y, 0.0)
+			if not _is_sightline_blocked(speaker_node, alt_center):
+				cand_pos = alt_center
+			elif not _is_sightline_blocked(speaker_node, alt_opp):
+				cand_pos = alt_opp
+		_dlg_target_pos = cand_pos
+		_dlg_target_look = sp + Vector3(0.0, look_y, 0.0) + side * 0.04
 
-	# Keep all staged party members cleanly facing the NPC (e.g. Wizard Projection) throughout the scene!
+	# Keep all staged party members cleanly facing the NPC or circle center throughout the scene!
 	if npc_node != null and is_instance_valid(npc_node):
 		for pm in _collect_stageable_party():
 			_face_node_toward(pm, npc_node.global_position)
+	elif _dlg_staged_party_only:
+		for pm in _collect_stageable_party():
+			_face_node_toward(pm, _dlg_stage_center)
 	elif dist > 0.2:
 		_face_node_toward(speaker_node, lp)
 		if listener_node and is_instance_valid(listener_node):
