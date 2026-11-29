@@ -590,7 +590,7 @@ func _sync_dialogue_quiet_hours() -> void:
 			dia_open = true
 	if lead_bar:
 		lead_bar.visible = false
-	var want_combat_hud := (not kansas_mode) and (_roster_text != "") and (not dia_open)
+	var want_combat_hud := (not kansas_mode) and (not dia_open)
 	if _party_wheel and _party_wheel.visible != want_combat_hud:
 		_party_wheel.visible = want_combat_hud
 	if _armament_dock and _armament_dock.visible != want_combat_hud:
