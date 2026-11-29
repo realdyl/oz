@@ -456,7 +456,16 @@ func take_damage(amount: int, src: Vector3, _tags: Dictionary = {}) -> void:
 		alive = false
 		add_to_group("enemies_dead")
 		collision_layer = 0
-		visible = false
+		velocity = Vector3.ZERO
+		# Pass out visibly dead on its back instead of disappearing!
+		var vis := get_node_or_null("Visual") as Node3D
+		if vis and DisplayServer.get_name() not in ["headless", "Dummy"]:
+			var tw := create_tween().set_parallel(true)
+			tw.tween_property(vis, "rotation_degrees", Vector3(12.0, vis.rotation_degrees.y, 174.0), 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(vis, "position:y", 0.52, 0.55).set_ease(Tween.EASE_OUT)
+		elif vis:
+			vis.rotation_degrees = Vector3(12.0, vis.rotation_degrees.y, 174.0)
+			vis.position.y = 0.52
 		var sc := get_parent()
 		if sc and sc.has_method("on_enemy_down"):
 			sc.call("on_enemy_down", self)

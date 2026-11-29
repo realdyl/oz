@@ -377,6 +377,8 @@ func _add_person(name: String, at: Vector3, _dress: Color, _hair: Color) -> Node
 	root.name = name
 	add_child(root)
 	root.global_position = at
+	# Face +Z (outward away from the farmhouse toward Dorothy & the open yard!)
+	root.rotation_degrees.y = 180.0
 	WorldKit.build_kansas_farmer(root, "Aunt" in name)
 	WorldKit.make_world_badge(root, Vector3(0, 2.25, 0), "✦  %s" % name.replace("_", " "), Color(0.94, 0.94, 0.98), 11.0)
 	return root

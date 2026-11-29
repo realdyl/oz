@@ -196,7 +196,7 @@ func enter_dialogue_shot(speaker_node: Node3D, listener_node: Node3D, is_reverse
 	var right := Vector3(-fwd.z, 0.0, fwd.x)
 	var side := right * (1.0 if is_reverse else -1.0)
 
-	# Tailor framing height & lens distance to speaker stature (Toto vs Humanoid vs Giant Wizard)
+	# Tailor framing height & lens distance to speaker stature (Toto vs Lion vs Humanoid vs Giant Wizard)
 	var look_y := 1.32
 	var cam_y := 1.44
 	var desired_dist := 1.85
@@ -205,6 +205,10 @@ func enter_dialogue_shot(speaker_node: Node3D, listener_node: Node3D, is_reverse
 		look_y = 0.50
 		cam_y = 0.82
 		desired_dist = 1.45
+	elif sp_name.contains("lion"):
+		look_y = 0.72
+		cam_y = 1.02
+		desired_dist = 2.15
 	elif sp_name.contains("wizard") or sp_name.contains("projection"):
 		look_y = 2.45
 		cam_y = 2.15
@@ -239,17 +243,21 @@ func enter_dialogue_shot(speaker_node: Node3D, listener_node: Node3D, is_reverse
 			_dlg_cam.global_position = _dlg_target_pos
 		_dlg_cam.current = true
 	_dlg_active = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var dui := get_node_or_null("/root/DialogueUI")
 	if dui and dui.has_method("set_cinema_letterbox"):
 		dui.call("set_cinema_letterbox", true)
 
 func exit_dialogue_shot() -> void:
+	var was_active := _dlg_active
 	_dlg_active = false
 	active_dialogue_speaker = null
 	active_dialogue_listener = null
 	_dlg_parted_bodies.clear()
 	_dlg_staged_npc = null
 	_dlg_staged_party_only = false
+	if was_active and DisplayServer.get_name() not in ["headless", "Dummy"] and not get_tree().paused:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if _dlg_prev_cam and is_instance_valid(_dlg_prev_cam):
 		_dlg_prev_cam.current = true
 	_dlg_prev_cam = null

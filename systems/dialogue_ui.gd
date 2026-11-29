@@ -172,8 +172,27 @@ func _build() -> void:
 
 	_hint_wrap = HBoxContainer.new()
 	_hint_wrap.add_theme_constant_override("separation", 8)
+	var continue_btn := Button.new()
+	continue_btn.name = "ContinueClickBtn"
+	continue_btn.flat = true
+	continue_btn.focus_mode = Control.FOCUS_NONE
+	continue_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	continue_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	continue_btn.custom_minimum_size = Vector2(132, 30)
+	var btn_hover := StyleBoxFlat.new()
+	btn_hover.bg_color = Color(0.92, 0.76, 0.36, 0.16)
+	btn_hover.border_color = Color(0.92, 0.76, 0.36, 0.55)
+	btn_hover.set_border_width_all(1)
+	btn_hover.set_corner_radius_all(6)
+	continue_btn.add_theme_stylebox_override("hover", btn_hover)
+	continue_btn.add_theme_stylebox_override("pressed", btn_hover)
+	continue_btn.pressed.connect(_on_continue_clicked)
+	bottom_row.add_child(continue_btn)
+
 	_hint_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom_row.add_child(_hint_wrap)
+	_hint_wrap.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hint_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+	continue_btn.add_child(_hint_wrap)
 
 	_hint_cap = PanelContainer.new()
 	_hint_cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -505,16 +524,27 @@ func _hide() -> void:
 	if _box:
 		_box.visible = false
 
+func _on_continue_clicked() -> void:
+	if _is_menu_or_title_blocking():
+		return
+	Input.action_press("interact")
+	call_deferred("_release_continue_interact")
+
+func _release_continue_interact() -> void:
+	Input.action_release("interact")
+
 func speak_tts(text: String) -> void:
 	if not tts_enabled or _is_headless():
 		return
 	if not DisplayServer.has_method("tts_speak"):
 		return
 	stop_tts()
+	# Prevent macOS TTS from misreading "Chicken Coop" as "Chicken Cooperative"
+	var spoken := text.replace("Chicken Coop", "Chicken Koop").replace("chicken coop", "chicken koop").replace("Coop", "Koop").replace("coop", "koop")
 	if _tts_voice != "":
-		DisplayServer.tts_speak(text, _tts_voice, 50, 1.0, 1.0, 0, true)
+		DisplayServer.tts_speak(spoken, _tts_voice, 50, 1.0, 1.0, 0, true)
 	else:
-		DisplayServer.tts_speak(text, "", 50, 1.0, 1.0, 0, true)
+		DisplayServer.tts_speak(spoken, "", 50, 1.0, 1.0, 0, true)
 
 func stop_tts() -> void:
 	if DisplayServer.has_method("tts_stop"):

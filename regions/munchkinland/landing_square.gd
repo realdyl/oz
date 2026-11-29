@@ -1289,17 +1289,18 @@ func _tag_baked_landing_puppets() -> void:
 			i += 1
 
 func _spawn_landing_puppets() -> void:
-	# March toward the house plaza on the YBR — not into Dorothy's far-north start.
+	# Keep opening Munchkinland encounter to a crisp squad of 4 rogues total (including scene-baked puppets).
 	var rally := Vector3(0.0, 0.08, -2.0)
 	var bearings := [0.55, 2.2, 3.7, 5.1]
-	var i := 0
-	for bearing in bearings:
+	var already := _count_live_landing()
+	var to_spawn := maxi(0, 4 - already)
+	for i in range(to_spawn):
+		var bearing: float = float(bearings[i % bearings.size()])
 		var pup := _spawn_puppet(rally, Color(0.93, 0.62, 0.72), "landing")
 		if pup and pup.has_method("march_from_afar"):
-			pup.march_from_afar(rally, float(bearing), 22.0 + float(i) * 1.8, 7.5 + float(i) * 1.4, 1.8)
+			pup.march_from_afar(rally, bearing, 22.0 + float(i) * 1.8, 7.5 + float(i) * 1.4, 1.8)
 		elif pup and pup.has_method("arm_delayed"):
 			pup.arm_delayed(6.0 + float(i) * 1.2, 1.3)
-		i += 1
 	landing_need = maxi(3, _count_live_landing())
 
 func _count_live_landing() -> int:
