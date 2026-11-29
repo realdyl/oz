@@ -355,7 +355,7 @@ func _perform_lion_chasm_leap(going_south: bool = true) -> void:
 	var dui := get_node_or_null("/root/DialogueUI")
 	if dui:
 		if dui.has_method("say"):
-			dui.call("say", "Lion", "Hold fast to my mane, everyone — ROOOAR! Over the abyss we go!", true, 2.4)
+			dui.call("say", "Lion", "Hold fast to my mane, everyone — Roar! Over the abyss we go!", true, 2.4)
 		if dui.has_method("set_cinema_letterbox"):
 			dui.call("set_cinema_letterbox", true)
 
@@ -802,118 +802,12 @@ func _build_world() -> void:
 
 	# =========================================================================
 	# CHASM 1 (z = -25.0): THE GREAT JAGGED-ROCK DITCH (Baum Ch. 7 — Lion's Mane Leap [E]!)
-	# Book-accurate: "a very wide ditch, very deep, with many big, jagged rocks at the bottom."
-	# Dense bed of towering jagged obsidian-granite rock teeth, layered boulders, stepped craggy
-	# cliffs, swirling canyon mist, and amber brink beacons — unmistakably distinct from Chasm 2!
+	# Built via WorldKit.build_kalidah_jagged_rock_gorge with Glinda-Pool Grade PBR textures,
+	# sunlit pale granite + slate + basalt strata, amber-quartz veins, crumbling YBR edge slabs,
+	# canyon uplighting, and jagged rock blades rising unmistakably above the cliff lip!
 	# =========================================================================
-	var abyss_m := StandardMaterial3D.new()
-	abyss_m.albedo_color = Color(0.08, 0.06, 0.10)
-	abyss_m.roughness = 0.96
-	var mist_m := StandardMaterial3D.new()
-	mist_m.albedo_color = Color(0.30, 0.24, 0.40, 0.34)
-	mist_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mist_m.emission_enabled = true
-	mist_m.emission = Color(0.24, 0.18, 0.36)
-	mist_m.emission_energy_multiplier = 0.45
-	var crag_dark := StandardMaterial3D.new()
-	crag_dark.albedo_color = Color(0.22, 0.19, 0.23)
-	crag_dark.roughness = 0.94
-	var crag_mid := StandardMaterial3D.new()
-	crag_mid.albedo_color = Color(0.32, 0.28, 0.31)
-	crag_mid.roughness = 0.92
-	var crag_slate := StandardMaterial3D.new()
-	crag_slate.albedo_color = Color(0.40, 0.36, 0.38)
-	crag_slate.roughness = 0.90
-	var rock_mats: Array[StandardMaterial3D] = [crag_dark, crag_mid, crag_slate]
-
 	var cz1 := -25.0
-	var ab_mi := MeshInstance3D.new()
-	var ab_box := BoxMesh.new(); ab_box.size = Vector3(116.0, 0.4, 14.2)
-	ab_mi.mesh = ab_box; ab_mi.material_override = abyss_m
-	ab_mi.position = Vector3(0.0, -4.6, cz1)
-	add_child(ab_mi)
-	for mi_i in range(2):
-		var m_pl := MeshInstance3D.new()
-		var m_bx := BoxMesh.new(); m_bx.size = Vector3(114.0, 0.08, 12.6)
-		m_pl.mesh = m_bx; m_pl.material_override = mist_m
-		m_pl.position = Vector3(0.0, -3.4 + float(mi_i) * 1.15, cz1)
-		add_child(m_pl)
-	# Stepped craggy stone cliff rims along north & south edges of the ditch
-	for rim_z1 in [cz1 - 6.6, cz1 + 6.6]:
-		var w1 := MeshInstance3D.new()
-		var w1_b := BoxMesh.new(); w1_b.size = Vector3(112.0, 4.8, 0.95)
-		w1.mesh = w1_b; w1.material_override = crag_dark
-		w1.position = Vector3(0.0, -2.4, float(rim_z1))
-		add_child(w1)
-		var ledge := MeshInstance3D.new()
-		var lb := BoxMesh.new(); lb.size = Vector3(112.0, 0.9, 1.35)
-		ledge.mesh = lb; ledge.material_override = crag_mid
-		ledge.position = Vector3(0.0, -1.65, float(rim_z1) + (0.45 if rim_z1 < cz1 else -0.45))
-		add_child(ledge)
-
-	# Dense bed of big, sharp jagged rocks filling the ENTIRE ditch (extra dense right under the road gap!)
-	var spire_rng := RandomNumberGenerator.new()
-	spire_rng.seed = 909
-	# 1) Hero jagged crag teeth right in the central road gap (-12..+12) rising visibly close to the rim!
-	for ci in range(26):
-		var sx := -11.5 + float(ci) * 0.92 + spire_rng.randf_range(-0.35, 0.35)
-		var sz := cz1 + spire_rng.randf_range(-4.8, 4.8)
-		var sh := spire_rng.randf_range(2.9, 4.35) # peaks reach y = -1.6 to -0.25 right below the road!
-		var sp_mi := MeshInstance3D.new()
-		var sp_cyl := CylinderMesh.new()
-		sp_cyl.top_radius = spire_rng.randf_range(0.04, 0.16)
-		sp_cyl.bottom_radius = spire_rng.randf_range(0.75, 1.45)
-		sp_cyl.height = sh
-		sp_cyl.radial_segments = spire_rng.randi_range(5, 7)
-		sp_mi.mesh = sp_cyl
-		sp_mi.material_override = rock_mats[ci % rock_mats.size()]
-		sp_mi.position = Vector3(sx, -4.5 + sh * 0.5, sz)
-		sp_mi.rotation_degrees = Vector3(spire_rng.randf_range(-16.0, 16.0), spire_rng.randf_range(0.0, 360.0), spire_rng.randf_range(-16.0, 16.0))
-		add_child(sp_mi)
-		# Chunky jagged boulder shoulder wedged at the base of every second spire
-		if ci % 2 == 0:
-			var bld := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(spire_rng.randf_range(1.2, 2.2), spire_rng.randf_range(1.3, 2.4), spire_rng.randf_range(1.2, 2.1))
-			bld.mesh = bm
-			bld.material_override = rock_mats[(ci + 1) % rock_mats.size()]
-			bld.position = Vector3(sx + spire_rng.randf_range(-0.6, 0.6), -3.2 + spire_rng.randf_range(0.0, 0.9), sz + spire_rng.randf_range(-0.6, 0.6))
-			bld.rotation_degrees = Vector3(spire_rng.randf_range(-28.0, 28.0), spire_rng.randf_range(0.0, 360.0), spire_rng.randf_range(-28.0, 28.0))
-			add_child(bld)
-	# 2) Flanking jagged rock ridges stretching far left & right across the entire forest ditch
-	for si in range(28):
-		var side_s := -1.0 if (si % 2 == 0) else 1.0
-		var sx := side_s * (12.5 + float(si / 2) * 2.8 + spire_rng.randf_range(-0.8, 0.8))
-		var sz := cz1 + spire_rng.randf_range(-4.5, 4.5)
-		var sh := spire_rng.randf_range(2.8, 4.2)
-		var sp_mi := MeshInstance3D.new()
-		var sp_cyl := CylinderMesh.new()
-		sp_cyl.top_radius = 0.08
-		sp_cyl.bottom_radius = spire_rng.randf_range(0.85, 1.55)
-		sp_cyl.height = sh
-		sp_cyl.radial_segments = 6
-		sp_mi.mesh = sp_cyl; sp_mi.material_override = rock_mats[si % rock_mats.size()]
-		sp_mi.position = Vector3(sx, -4.5 + sh * 0.5, sz)
-		sp_mi.rotation_degrees = Vector3(spire_rng.randf_range(-14.0, 14.0), spire_rng.randf_range(0.0, 360.0), spire_rng.randf_range(-14.0, 14.0))
-		add_child(sp_mi)
-	# Amber warning brink stones framing the north & south edges of Chasm 1
-	var amber_m := StandardMaterial3D.new()
-	amber_m.albedo_color = Color(0.98, 0.72, 0.24)
-	amber_m.emission_enabled = true
-	amber_m.emission = Color(0.98, 0.68, 0.20)
-	amber_m.emission_energy_multiplier = 1.6
-	for bx1 in [-3.4, 3.4]:
-		for bz1 in [cz1 - 6.3, cz1 + 6.3]:
-			var post := MeshInstance3D.new()
-			var pc := CylinderMesh.new(); pc.top_radius = 0.16; pc.bottom_radius = 0.24; pc.height = 1.55
-			post.mesh = pc; post.material_override = crag_dark
-			post.position = Vector3(float(bx1), 0.78, float(bz1))
-			add_child(post)
-			var orb := MeshInstance3D.new()
-			var os := SphereMesh.new(); os.radius = 0.22; os.height = 0.44
-			orb.mesh = os; orb.material_override = amber_m
-			orb.position = Vector3(float(bx1), 1.68, float(bz1))
-			add_child(orb)
+	WorldKit.build_kalidah_jagged_rock_gorge(self, cz1)
 
 	# Full-width IMPASSABLE Canyon Barrier on Chasm 1 (disabled only during the Spyro 360° Sprint-Leap!)
 	_chasm1_barrier = StaticBody3D.new()

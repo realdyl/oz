@@ -3449,3 +3449,112 @@ static func build_hot_air_balloon(parent: Node3D, pos: Vector3, monochrome: bool
 		_mi(root, _sph(0.11, 0.26, 10), sandbag_m, bp)
 		_mi(root, _torus(0.045, 0.062, 8), rope_m, bp + Vector3(0, 0.10, 0))
 	return root
+
+## Baum Ch. 7 Book-Accurate Jagged-Rock Ditch for Kalidah Wilds Chasm 1 (Glinda-Pool Grade PBR Craftsmanship!).
+## Multi-strata PBR basalt/granite crag teeth, tilted boulders, glinting amber-quartz mineral veins,
+## emerald forest moss shelves, crumbling Yellow Brick Road edge slabs, and warm canyon rim uplighting
+## rising unmistakably above the cliff lip so the jagged rocks are immediately dramatic from the road!
+static func build_kalidah_jagged_rock_gorge(parent: Node3D, cz: float = -25.0) -> Node3D:
+	var root := Node3D.new()
+	root.name = "KalidahJaggedRockGorge"
+	parent.add_child(root)
+
+	var granite_pale := make_pbr_mat("winkie_basalt.jpg", Color(0.76, 0.72, 0.68), 0.76, 0.08, 0.35)
+	var slate_mid := make_pbr_mat("winkie_basalt.jpg", Color(0.50, 0.47, 0.53), 0.84, 0.06, 0.35)
+	var basalt_deep := make_pbr_mat("winkie_basalt.jpg", Color(0.24, 0.22, 0.28), 0.90, 0.04, 0.30)
+	var ybr_crumble := make_pbr_mat("yellow_brick.jpg", Color(0.95, 0.82, 0.30), 0.55, 0.12, 0.40)
+	var quartz_vein := _mat(Color(0.96, 0.82, 0.48), 0.28, 0.42, Color(0.94, 0.76, 0.36), 0.48)
+	var forest_moss := _mat(Color(0.18, 0.44, 0.22), 0.92)
+	var mist_m := StandardMaterial3D.new()
+	mist_m.albedo_color = Color(0.34, 0.26, 0.46, 0.30)
+	mist_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mist_m.emission_enabled = true
+	mist_m.emission = Color(0.28, 0.20, 0.42)
+	mist_m.emission_energy_multiplier = 0.42
+
+	var rock_mats: Array[StandardMaterial3D] = [granite_pale, slate_mid, basalt_deep]
+
+	# 1) Deep rocky bedrock floor + subtle drifting canyon depth mist
+	_mi(root, _box(Vector3(116.0, 0.45, 14.4)), basalt_deep, Vector3(0.0, -4.6, cz))
+	_mi(root, _box(Vector3(114.0, 0.08, 12.8)), mist_m, Vector3(0.0, -2.6, cz))
+
+	# 2) Stepped multi-tier craggy cliff walls & mossy ledges on north & south rims
+	for rim_z in [cz - 6.6, cz + 6.6]:
+		var inward := 1.0 if rim_z < cz else -1.0
+		_mi(root, _box(Vector3(112.0, 4.8, 1.05)), basalt_deep, Vector3(0.0, -2.4, float(rim_z)))
+		_mi(root, _box(Vector3(112.0, 1.1, 1.55)), slate_mid, Vector3(0.0, -1.55, float(rim_z) + inward * 0.48))
+		_mi(root, _box(Vector3(112.0, 0.55, 1.85)), granite_pale, Vector3(0.0, -0.55, float(rim_z) + inward * 0.25))
+		# Crumbling fractured Yellow Brick Road slabs tilting off both road brinks into the jagged rocks!
+		for bi in range(5):
+			var bx := -2.2 + float(bi) * 1.1
+			var tilt := (18.0 + float(bi % 3) * 9.0) * inward
+			_mi(root, _box(Vector3(0.95, 0.16, 1.25)), ybr_crumble, Vector3(bx, -0.10 - float(bi % 2) * 0.12, float(rim_z) + inward * 0.42), Vector3(tilt, float(bi * 14 - 20), float((bi % 3) - 1) * 8.0))
+
+	# 3) HERO JAGGED ROCK TEETH & FRACTURED BOULDERS right across the Yellow Brick Road gap (-6.5..+6.5)
+	# Rising visibly ABOVE the y=0.0 cliff lip (+0.25m to +1.05m!) so they are unmistakable from the road!
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7771
+	for ci in range(28):
+		var sx := -6.4 + float(ci) * 0.48 + rng.randf_range(-0.18, 0.18)
+		var sz := cz + rng.randf_range(-4.8, 4.8)
+		var peak_y := rng.randf_range(0.18, 1.05) # visibly juts above cliff rim!
+		var sh := peak_y + 4.6
+		var sp_cyl := CylinderMesh.new()
+		sp_cyl.top_radius = rng.randf_range(0.03, 0.14)
+		sp_cyl.bottom_radius = rng.randf_range(0.75, 1.48)
+		sp_cyl.height = sh
+		sp_cyl.radial_segments = rng.randi_range(5, 6)
+		var mat_pick: StandardMaterial3D = rock_mats[ci % rock_mats.size()]
+		var rot_d := Vector3(rng.randf_range(-16.0, 16.0), rng.randf_range(0.0, 360.0), rng.randf_range(-16.0, 16.0))
+		_mi(root, sp_cyl, mat_pick, Vector3(sx, -4.6 + sh * 0.5, sz), rot_d)
+		# Razor-sharp secondary prism blade / crystalline quartz vein wedged beside hero crags
+		if ci % 3 == 0:
+			var prism := PrismMesh.new()
+			prism.size = Vector3(rng.randf_range(0.7, 1.35), rng.randf_range(1.6, 2.8), rng.randf_range(0.55, 1.05))
+			_mi(root, prism, granite_pale, Vector3(sx + rng.randf_range(-0.4, 0.4), peak_y - 0.85, sz + rng.randf_range(-0.4, 0.4)), Vector3(rng.randf_range(-14.0, 14.0), rng.randf_range(0.0, 360.0), rng.randf_range(-14.0, 14.0)))
+		if ci % 4 == 1:
+			var q_cyl := CylinderMesh.new()
+			q_cyl.top_radius = 0.02
+			q_cyl.bottom_radius = 0.18
+			q_cyl.height = rng.randf_range(1.0, 1.75)
+			q_cyl.radial_segments = 5
+			_mi(root, q_cyl, quartz_vein, Vector3(sx + 0.25, peak_y - 0.55, sz - 0.15), Vector3(rng.randf_range(-22.0, 22.0), rng.randf_range(0.0, 360.0), rng.randf_range(-22.0, 22.0)))
+		if ci % 5 == 0:
+			_mi(root, _box(Vector3(1.15, 0.24, 0.95)), forest_moss, Vector3(sx, -0.35, sz), Vector3(rng.randf_range(-12.0, 12.0), rng.randf_range(0.0, 180.0), rng.randf_range(-10.0, 10.0)))
+
+	# 4) Towering Flanking Cathedral Crag Jaws (|x| = 6.5 .. 42.0) soaring +1.4m to +3.2m high!
+	for fi in range(36):
+		var side_s := -1.0 if (fi % 2 == 0) else 1.0
+		var sx := side_s * (6.8 + float(fi / 2) * 2.0 + rng.randf_range(-0.6, 0.6))
+		var sz := cz + rng.randf_range(-4.8, 4.8)
+		var peak_y := rng.randf_range(1.35, 3.15)
+		var sh := peak_y + 4.6
+		var f_cyl := CylinderMesh.new()
+		f_cyl.top_radius = rng.randf_range(0.05, 0.20)
+		f_cyl.bottom_radius = rng.randf_range(1.15, 2.05)
+		f_cyl.height = sh
+		f_cyl.radial_segments = 6
+		_mi(root, f_cyl, rock_mats[fi % rock_mats.size()], Vector3(sx, -4.6 + sh * 0.5, sz), Vector3(rng.randf_range(-14.0, 14.0), rng.randf_range(0.0, 360.0), rng.randf_range(-14.0, 14.0)))
+		if fi % 2 == 0:
+			var bld := _box(Vector3(rng.randf_range(1.6, 2.8), rng.randf_range(1.4, 2.4), rng.randf_range(1.5, 2.5)))
+			_mi(root, bld, slate_mid, Vector3(sx, rng.randf_range(-1.2, 0.35), sz), Vector3(rng.randf_range(-24.0, 24.0), rng.randf_range(0.0, 360.0), rng.randf_range(-24.0, 24.0)))
+
+	# 5) Glowing Amber Brink Beacons flanking the north & south road edges
+	var amber_m := _mat(Color(0.98, 0.72, 0.24), 0.25, 0.5, Color(0.98, 0.68, 0.20), 1.6)
+	for bx1 in [-3.4, 3.4]:
+		for bz1 in [cz - 6.3, cz + 6.3]:
+			_mi(root, _cyl(0.16, 0.26, 1.55, 8), slate_mid, Vector3(float(bx1), 0.78, float(bz1)))
+			_mi(root, _sph(0.22, 0.44, 12), amber_m, Vector3(float(bx1), 1.68, float(bz1)))
+
+	# 6) Warm & Cool Canyon Uplighting nestled among the jagged rocks so facets & highlights pop!
+	for lspec in [
+		[Vector3(-3.2, 0.45, cz), Color(1.0, 0.76, 0.42), 2.4, 18.0],
+		[Vector3(3.2, 0.45, cz), Color(0.76, 0.68, 1.0), 2.2, 18.0],
+	]:
+		var l := OmniLight3D.new()
+		l.light_color = lspec[1]
+		l.light_energy = float(lspec[2])
+		l.omni_range = float(lspec[3])
+		l.position = lspec[0]
+		root.add_child(l)
+	return root

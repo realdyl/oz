@@ -609,8 +609,10 @@ func speak_tts(text: String) -> void:
 	if not DisplayServer.has_method("tts_speak"):
 		return
 	stop_tts()
-	# Prevent macOS TTS from misreading "Chicken Coop" as "Chicken Cooperative"
+	# Prevent macOS TTS from misreading "Chicken Coop" as "Chicken Cooperative" or spelling out elongated "ROOOAR"
 	var spoken := text.replace("Chicken Coop", "Chicken Koop").replace("chicken coop", "chicken koop").replace("Coop", "Koop").replace("coop", "koop")
+	for roar_s in ["ROOOOAR", "ROOOAR", "ROOAR", "ROAR", "roooar", "rooar"]:
+		spoken = spoken.replace(roar_s, "Roar")
 	if _tts_voice != "":
 		DisplayServer.tts_speak(spoken, _tts_voice, 50, 1.0, 1.0, 0, true)
 	else:
