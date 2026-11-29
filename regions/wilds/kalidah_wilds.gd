@@ -550,8 +550,17 @@ func take_damage(amount: int, src: Vector3, tags: Dictionary = {}) -> void:
 	if health <= 0:
 		alive = false
 		add_to_group("enemies_dead")
-		collision_layer = 0
-		visible = false
+		# Stay visibly fallen & solid (Layer 1) on the ridge so party walks around slain Kalidahs!
+		collision_layer = 1
+		velocity = Vector3.ZERO
+		var vis := get_node_or_null("Visual") as Node3D
+		if vis and DisplayServer.get_name() not in ["headless", "Dummy"]:
+			var tw := create_tween().set_parallel(true)
+			tw.tween_property(vis, "rotation_degrees:z", 84.0, 0.48).set_ease(Tween.EASE_OUT)
+			tw.tween_property(vis, "position:y", 0.52, 0.48).set_ease(Tween.EASE_OUT)
+		elif vis:
+			vis.rotation_degrees.z = 84.0
+			vis.position.y = 0.52
 		var sc := get_parent()
 		if sc and sc.has_method("on_enemy_down"):
 			sc.call("on_enemy_down", self)

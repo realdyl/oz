@@ -455,7 +455,8 @@ func take_damage(amount: int, src: Vector3, _tags: Dictionary = {}) -> void:
 	if health <= 0:
 		alive = false
 		add_to_group("enemies_dead")
-		collision_layer = 0
+		# Remain solid World Obstacle (Layer 1) while removing combat hitbox (Layer 4) so party walks around it!
+		collision_layer = 1
 		velocity = Vector3.ZERO
 		# Natural Spider Death-Curl ON TOP of the forest floor (all 8 legs curled upward/inward, ZERO underground clipping!)
 		var vis := get_node_or_null("Visual") as Node3D

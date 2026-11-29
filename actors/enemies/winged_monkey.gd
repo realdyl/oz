@@ -100,7 +100,8 @@ func _die() -> void:
 	dead = true
 	remove_from_group("enemies")
 	add_to_group("enemies_dead")
-	collision_layer = 0
+	# Keep Layer 1 solid & visibly downed on the courtyard floor so players walk around it!
+	collision_layer = 1
 	var sm := get_node_or_null("/root/SaveManager")
 	if sm and sm.has_method("add_desire"):
 		sm.add_desire(10, "Winged Monkey Slain")
@@ -111,10 +112,13 @@ func _die() -> void:
 	var scene := get_tree().current_scene
 	if scene and scene.has_method("on_enemy_down"):
 		scene.call("on_enemy_down", self)
-	var tw := create_tween()
-	tw.tween_property(self, "global_position:y", 0.1, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(self, "scale", Vector3.ONE * 0.05, 0.48)
-	tw.tween_callback(queue_free)
+	if DisplayServer.get_name() in ["headless", "Dummy"]:
+		global_position.y = 0.22
+		rotation_degrees.x = 78.0
+	else:
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(self, "global_position:y", 0.22, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(self, "rotation_degrees:x", 78.0, 0.45).set_ease(Tween.EASE_OUT)
 
 func _physics_process(delta: float) -> void:
 	if dead:

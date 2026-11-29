@@ -21,6 +21,9 @@ var _portrait_tex: TextureRect
 var _portrait_cache: Dictionary = {}
 
 var _visible_t: float = 0.0
+var _current_hold: float = 0.0
+var _current_text: String = ""
+var _narration_queue: Array[Dictionary] = []
 var _tts_voice: String = ""
 var _type_progress: float = 0.0
 var _typing: bool = false
@@ -61,36 +64,42 @@ func _build() -> void:
 	layer.layer = 18
 	add_child(layer)
 
+	# Cinema Letterbox Bars sit on their OWN lower CanvasLayer (layer 6 — strictly BEHIND PlayHUD 10 & DialogueUI 18!)
+	# so they NEVER crop or cover the top-left Objective card or the bottom Dialogue card on any 16:9 screen!
+	var lb_layer := CanvasLayer.new()
+	lb_layer.name = "CinemaLetterboxLayer"
+	lb_layer.layer = 6
+	add_child(lb_layer)
+
+	_bar_top = ColorRect.new()
+	_bar_top.color = Color(0.03, 0.015, 0.045, 0.92)
+	_bar_top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_bar_top.offset_top = 0.0
+	_bar_top.offset_bottom = 0.0
+	_bar_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lb_layer.add_child(_bar_top)
+
+	_bar_bot = ColorRect.new()
+	_bar_bot.color = Color(0.03, 0.015, 0.045, 0.92)
+	_bar_bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_bar_bot.offset_top = 0.0
+	_bar_bot.offset_bottom = 0.0
+	_bar_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lb_layer.add_child(_bar_bot)
+
 	_box = Control.new()
 	_box.name = "DialogueRoot"
 	_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_box)
 
-	# Sleek Spyro-style Cinema Letterbox Bars (tween in during interactive NPC dialogue scenes!)
-	_bar_top = ColorRect.new()
-	_bar_top.color = Color(0.03, 0.015, 0.045, 0.94)
-	_bar_top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_bar_top.offset_top = 0.0
-	_bar_top.offset_bottom = 0.0
-	_bar_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_bar_top)
-
-	_bar_bot = ColorRect.new()
-	_bar_bot.color = Color(0.03, 0.015, 0.045, 0.94)
-	_bar_bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_bar_bot.offset_top = 0.0
-	_bar_bot.offset_bottom = 0.0
-	_bar_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_bar_bot)
-
-	# Center container at bottom so card has refined modern margins on 720p and 1080p+
+	# Center container at bottom with generous 16:9 safe-area padding so card NEVER clips at screen bottom
 	var anchor := Control.new()
 	anchor.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	anchor.offset_left = 104.0
-	anchor.offset_right = -104.0
-	anchor.offset_top = -204.0
-	anchor.offset_bottom = -22.0
+	anchor.offset_left = 108.0
+	anchor.offset_right = -108.0
+	anchor.offset_top = -214.0
+	anchor.offset_bottom = -32.0
 	anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.add_child(anchor)
 
@@ -287,6 +296,15 @@ func _process(delta: float) -> void:
 		_box.visible = _should_show and not blocked
 	if _visible_t > 0.0:
 		_visible_t = maxf(_visible_t - delta, 0.0)
+	# Advance queued narrations smoothly once the active timed narration finishes speaking!
+	if _should_show and _current_hold > 0.0 and _visible_t <= 0.0 and not _is_tts_speaking():
+		if not _narration_queue.is_empty():
+			var nxt: Dictionary = _narration_queue.pop_front()
+			_present_now(str(nxt.get("speaker", "")), str(nxt.get("text", "")), bool(nxt.get("also_tts", true)), float(nxt.get("hold", 2.5)))
+		else:
+			_current_hold = 0.0
+			_current_text = ""
+			_hide()
 	if _box and _box.visible:
 		if _typing and _body:
 			_type_progress += delta * TYPE_CPS
@@ -332,15 +350,51 @@ func set_tts_enabled(on: bool) -> void:
 	if not on:
 		stop_tts()
 
-## Show a dialogue line. speaker e.g. "Locasta", text without speaker prefix preferred.
+func _is_tts_speaking() -> bool:
+	if _is_headless():
+		return false
+	if _voice_player and _voice_player.playing:
+		return true
+	if tts_enabled and DisplayServer.has_method("tts_is_speaking"):
+		return bool(DisplayServer.tts_is_speaking())
+	return false
+
+func is_narration_busy() -> bool:
+	if _is_headless():
+		return false
+	if not _narration_queue.is_empty():
+		return true
+	if _should_show and _current_hold > 0.0:
+		return _is_tts_speaking() or _visible_t > 0.15
+	return false
+
+## Show a dialogue line. Timed ambient/pickup/transition narrations (hold > 0.0) queue cleanly
+## so they NEVER cut each other off; player-driven conversations (hold == 0.0) display immediately.
 func say(speaker: String, text: String, also_tts: bool = true, hold: float = 0.0) -> void:
 	if _box == null:
 		_build()
+	if hold > 0.0 and not _is_headless():
+		# Queue instead of cutting off an active timed narration!
+		if _should_show and _current_hold > 0.0 and (_is_tts_speaking() or _visible_t > 0.15):
+			if text == _current_text:
+				return
+			if not _narration_queue.is_empty() and str(_narration_queue[_narration_queue.size() - 1].get("text", "")) == text:
+				return
+			_narration_queue.append({"speaker": speaker, "text": text, "also_tts": also_tts, "hold": hold})
+			return
+	else:
+		# Interactive NPC dialogue pressed by player takes priority immediately
+		_narration_queue.clear()
+	_present_now(speaker, text, also_tts, hold)
+
+func _present_now(speaker: String, text: String, also_tts: bool = true, hold: float = 0.0) -> void:
 	var kansas := _detect_kansas_mode()
 	if kansas != _kansas_cached:
 		_apply_palette(kansas)
 
 	_should_show = true
+	_current_hold = hold
+	_current_text = text
 	_box.visible = not (get_tree() != null and get_tree().paused)
 	_panel.visible = true
 	_speaker.text = speaker.to_upper()
@@ -502,7 +556,7 @@ func say_line(full_line: String, also_tts: bool = true) -> void:
 func set_cinema_letterbox(on: bool) -> void:
 	if _bar_top == null or _bar_bot == null or _is_headless():
 		return
-	var target_h := 44.0 if on else 0.0
+	var target_h := 28.0 if on else 0.0
 	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_bar_top, "offset_bottom", target_h, 0.28)
 	tw.tween_property(_bar_bot, "offset_top", -target_h, 0.28)
@@ -511,6 +565,9 @@ func is_showing() -> bool:
 	return _box != null and is_instance_valid(_box) and _box.visible
 
 func clear() -> void:
+	_narration_queue.clear()
+	_current_hold = 0.0
+	_current_text = ""
 	_reset_current_speaker_mouth()
 	if _voice_player and _voice_player.playing:
 		_voice_player.stop()

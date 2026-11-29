@@ -393,8 +393,16 @@ func _run_feared(delta: float) -> void:
 
 func _die() -> void:
 	state = State.DEAD
-	collision_layer = 0
+	# Keep Layer 1 solid so players walk around fallen rogues (remove Layer 4 combat hitbox)
+	collision_layer = 1
 	collision_mask = 0
+	for ch in get_children():
+		if ch is CollisionShape3D and (ch as CollisionShape3D).shape is CapsuleShape3D:
+			var dup := ((ch as CollisionShape3D).shape as CapsuleShape3D).duplicate() as CapsuleShape3D
+			dup.radius = 0.36
+			dup.height = 0.72
+			(ch as CollisionShape3D).shape = dup
+			(ch as CollisionShape3D).position.y = 0.36
 	set_physics_process(false)
 	add_to_group("enemies_dead")
 	if is_marshal:

@@ -350,6 +350,13 @@ func go_to(scene_path: String, exit_title: String = "The hourglass turns…", en
 	_busy = true
 	_pending_enter = enter_title if enter_title != "" else "A new country…"
 	await play_exit(exit_title, EXIT_HOLD)
+	# Let any active exit narration (e.g. Silver Shoes farewell) finish speaking cleanly before switching scenes!
+	var dui := get_node_or_null("/root/DialogueUI")
+	if dui and dui.has_method("is_narration_busy"):
+		var wait_t := 0.0
+		while bool(dui.call("is_narration_busy")) and wait_t < 6.5:
+			await get_tree().process_frame
+			wait_t += get_process_delta_time()
 	get_tree().change_scene_to_file(scene_path)
 	_busy = false
 
