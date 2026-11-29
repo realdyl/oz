@@ -21,7 +21,7 @@ const PLAY_BOUND_Z := 104.0
 const SPAWN_POS := Vector3(0.0, 0.08, -88.0)
 const CHASM1_BRINK := Vector3(0.0, 0.08, -32.0)
 const CHASM1_LAND := Vector3(0.0, 0.08, -17.5)
-const PINE_POS := Vector3(2.8, 0.0, 34.0)
+const PINE_POS := Vector3(0.0, 0.0, 34.2)
 const CHASM2_NORTH_BRINK := Vector3(0.0, 0.08, 33.4)
 const CHASM2_SOUTH_BRINK := Vector3(0.0, 0.08, 49.4)
 const POPPY_GATE := Vector3(0.0, 0.08, 90.0)
@@ -48,6 +48,7 @@ var _chasm2_counsel_idx: int = 0
 var _chasm2_counsel_done: bool = false
 var _pine_chops: int = 0
 const PINE_CHOPS_NEEDED := 3
+var _pine_chop_cd: float = 0.0
 var _pine_felled: bool = false
 var _pine_pivot: Node3D = null
 var _pine_bridge_body: StaticBody3D = null
@@ -80,14 +81,14 @@ const COUNSEL_LINES := [
 	"Tin Man: \"Even with my axe I couldn't chop enough stone to fill a chasm that wide.\"",
 	"Scarecrow: \"Then the Lion must leap across on his strong legs, carrying us all on his back!\"",
 	"Lion: \"M-me?! I am terribly afraid of falling into that dark gulf… Still, if you hold fast to my mane, I suppose I must try!\"",
-	"Dorothy: \"Good, brave Lion! Switch to the Lion [4 / Tab] and press E at the brink so we can grab your mane and leap across!\"",
+	"Dorothy: \"Good, brave Lion! Take the lead — press E at the brink so we can grab your mane and leap across!\"",
 ]
 
 const CHASM2_COUNSEL_LINES := [
 	"Dorothy: \"Another great chasm — a deep, dark, gloomy pit! It's far too wide even for the Lion to leap across.\"",
 	"Scarecrow: \"Look at that towering pine right on the edge of the pit! If the Tin Man chops it cleanly, it will fall straight across as a bridge.\"",
 	"Lion: \"My paws won't fell a tree that thick — this is a job for a steady heart and a sharp axe!\"",
-	"Tin Man: \"Stand back, friends! Switch to me [3 / Tab] and chop this pine three times (E or F) so I can fell our bridge across the gloomy pit!\"",
+	"Tin Man: \"Stand back, friends! I'll take the lead — chop this pine three times (E or F) so I can fell our bridge across the gloomy pit!\"",
 ]
 
 func _enter_tree() -> void:
@@ -137,6 +138,7 @@ func _process(delta: float) -> void:
 		return
 	_tick_kalidahs(delta)
 	_update_compass()
+	_pine_chop_cd = maxf(0.0, _pine_chop_cd - delta)
 	var actor := _lead()
 	if actor == null:
 		return
@@ -204,6 +206,10 @@ func _process(delta: float) -> void:
 			if w and w.has_method("try_collect"):
 				w.call("try_collect", actor)
 
+	# Allow F ("kick" / Tin Man's axe) as well as E ("interact") to chop the Towering Pine in 3 strikes!
+	if Input.is_action_just_pressed("kick") and not _pine_felled and _chasm2_counsel_done and near_chasm2_north and cur_lead_id == &"tinman":
+		_chop_pine_once()
+
 	if hud:
 		if beat == Beat.CHASM_COUNSEL and near_brink and not _counsel_done:
 			hud.set_prompt("E  —  Hold council at the Rocky Abyss (%d/%d)" % [_counsel_idx + 1, COUNSEL_LINES.size()])
@@ -261,6 +267,8 @@ func _advance_counsel() -> void:
 		_counsel_done = true
 		if p_cam and p_cam.has_method("exit_dialogue_shot"):
 			p_cam.call("exit_dialogue_shot")
+		if p_cam and p_cam.has_method("set_leader"):
+			p_cam.call("set_leader", &"lion")
 		_set_beat(Beat.LEAP_CHASM)
 
 func _advance_chasm2_counsel() -> void:
@@ -269,6 +277,8 @@ func _advance_chasm2_counsel() -> void:
 		_chasm2_counsel_done = true
 		if p_cam and p_cam.has_method("exit_dialogue_shot"):
 			p_cam.call("exit_dialogue_shot")
+		if p_cam and p_cam.has_method("set_leader"):
+			p_cam.call("set_leader", &"tinman")
 		return
 	var line: String = CHASM2_COUNSEL_LINES[_chasm2_counsel_idx]
 	_chasm2_counsel_idx += 1
@@ -292,6 +302,8 @@ func _advance_chasm2_counsel() -> void:
 		_chasm2_counsel_done = true
 		if p_cam and p_cam.has_method("exit_dialogue_shot"):
 			p_cam.call("exit_dialogue_shot")
+		if p_cam and p_cam.has_method("set_leader"):
+			p_cam.call("set_leader", &"tinman")
 
 func _collect_all_leap_members() -> Array[Node3D]:
 	var out: Array[Node3D] = []
@@ -744,8 +756,9 @@ func _end_log_cutscene() -> void:
 		party_f.call("face_all_forward", PI if _log_dir_south else 0.0)
 
 func _chop_pine_once() -> void:
-	if _pine_felled:
+	if _pine_felled or _pine_chop_cd > 0.0:
 		return
+	_pine_chop_cd = 0.35
 	_chasm2_counsel_done = true
 	_pine_chops += 1
 	var fx := get_node_or_null("/root/CombatFx")
@@ -905,10 +918,10 @@ func _build_world() -> void:
 	pine_base.set_script(_make_pine_hit_script())
 	var p_stump_col := CollisionShape3D.new()
 	var p_cyl := CylinderShape3D.new()
-	p_cyl.radius = 0.65
-	p_cyl.height = 1.2
+	p_cyl.radius = 1.10
+	p_cyl.height = 2.4
 	p_stump_col.shape = p_cyl
-	p_stump_col.position = Vector3(0, 0.6, 0)
+	p_stump_col.position = Vector3(0, 1.2, 0)
 	pine_base.add_child(p_stump_col)
 
 	_pine_pivot = Node3D.new()
@@ -938,7 +951,7 @@ func _build_world() -> void:
 		cone.material_override = needle_m
 		cone.position = Vector3(0, 10.5 + float(ci) * 2.1, 0)
 		_pine_pivot.add_child(cone)
-	WorldKit.make_world_badge(self, PINE_POS + Vector3(-1.4, 2.5, 0), "✦  ANCIENT PINE  ·  CHOP BRIDGE [E / F]", Color(0.85, 0.95, 0.68), 9.0)
+	WorldKit.make_world_badge(self, PINE_POS + Vector3(0.0, 2.6, -0.6), "✦  ANCIENT PINE  ·  CHOP BRIDGE [E / F]", Color(0.85, 0.95, 0.68), 9.0)
 
 	# Solid walkable Pine Bridge collider (enabled as soon as pine falls!)
 	_pine_bridge_body = StaticBody3D.new()
