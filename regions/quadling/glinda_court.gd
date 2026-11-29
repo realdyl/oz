@@ -231,8 +231,8 @@ func _build_world() -> void:
 	env.environment = e
 	add_child(env)
 	_add_map_border(PLAY_BOUND_X + 4.0, PLAY_BOUND_Z + 4.0)
-	# Gleaming Emerald City skyline visible on the horizon ahead down the Yellow Brick Road (-Z)!
-	WorldKit.add_emerald_skyline(self, Vector3(0.0, 0.0, -145.0))
+	# Gleaming Emerald City skyline visible far BEHIND the party on the northern horizon (+Z) — turn around to see where you traveled from!
+	WorldKit.add_emerald_skyline(self, Vector3(0.0, 0.0, 145.0))
 	var sign_glinda := WorldKit.make_wooden_signpost(Vector3(-3.8, 0.0, 22.0), "GLINDA'S COURT", Color(1.0, 0.65, 0.85), GLINDA_POS)
 	add_child(sign_glinda)
 
