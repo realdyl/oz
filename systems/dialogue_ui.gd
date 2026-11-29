@@ -304,15 +304,19 @@ func _process(delta: float) -> void:
 			_anchor.offset_top = want_bot - 182.0
 	if _visible_t > 0.0:
 		_visible_t = maxf(_visible_t - delta, 0.0)
-	# Advance queued narrations smoothly once the active timed narration finishes speaking!
-	if _should_show and _current_hold > 0.0 and _visible_t <= 0.0 and not _is_tts_speaking():
-		if not _narration_queue.is_empty():
-			var nxt: Dictionary = _narration_queue.pop_front()
-			_present_now(str(nxt.get("speaker", "")), str(nxt.get("text", "")), bool(nxt.get("also_tts", true)), float(nxt.get("hold", 2.5)))
-		else:
-			_current_hold = 0.0
-			_current_text = ""
-			_hide()
+	# Advance queued narrations smoothly once the active line (timed OR interactive say_line) finishes speaking!
+	if _should_show and not _is_tts_speaking():
+		if _current_hold > 0.0 and _visible_t <= 0.0:
+			if not _narration_queue.is_empty():
+				var nxt: Dictionary = _narration_queue.pop_front()
+				_present_now(str(nxt.get("speaker", "")), str(nxt.get("text", "")), bool(nxt.get("also_tts", true)), float(nxt.get("hold", 2.5)))
+			else:
+				_current_hold = 0.0
+				_current_text = ""
+				_hide()
+		elif _current_hold == 0.0 and not _typing and not _narration_queue.is_empty():
+			var nxt2: Dictionary = _narration_queue.pop_front()
+			_present_now(str(nxt2.get("speaker", "")), str(nxt2.get("text", "")), bool(nxt2.get("also_tts", true)), float(nxt2.get("hold", 2.5)))
 	if _box and _box.visible:
 		if _typing and _body:
 			_type_progress += delta * TYPE_CPS
@@ -382,8 +386,10 @@ func say(speaker: String, text: String, also_tts: bool = true, hold: float = 0.0
 	if _box == null:
 		_build()
 	if hold > 0.0 and not _is_headless():
-		# Queue instead of cutting off an active timed narration!
-		if _should_show and _current_hold > 0.0 and (_is_tts_speaking() or _visible_t > 0.15):
+		# Queue instead of cutting off ANY active speaking/typing line (both timed narrations AND interactive say_line)!
+		var busy_timed := _current_hold > 0.0 and (_is_tts_speaking() or _visible_t > 0.15)
+		var busy_interactive := _current_hold == 0.0 and (_is_tts_speaking() or _typing)
+		if _should_show and (busy_timed or busy_interactive):
 			if text == _current_text:
 				return
 			if not _narration_queue.is_empty() and str(_narration_queue[_narration_queue.size() - 1].get("text", "")) == text:
@@ -550,7 +556,7 @@ func _tick_viseme_lip_sync(delta: float) -> void:
 		env = clampf(env * 0.82, 0.22, 0.80)
 	WorldKit.apply_viseme_to_actor(_lip_speaker_node, viseme, env)
 
-func say_line(full_line: String, also_tts: bool = true) -> void:
+func say_line(full_line: String, also_tts: bool = true, hold: float = 0.0) -> void:
 	var speaker := "Voice"
 	var body := full_line
 	var idx := full_line.find(":")
@@ -559,7 +565,7 @@ func say_line(full_line: String, also_tts: bool = true) -> void:
 		body = full_line.substr(idx + 1).strip_edges()
 		if body.begins_with("\""):
 			body = body.trim_prefix("\"").trim_suffix("\"")
-	say(speaker, body, also_tts)
+	say(speaker, body, also_tts, hold)
 
 func set_cinema_letterbox(on: bool) -> void:
 	if _bar_top == null or _bar_bot == null or _is_headless():

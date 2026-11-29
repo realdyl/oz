@@ -88,7 +88,7 @@ const CHASM2_COUNSEL_LINES := [
 	"Dorothy: \"Another great chasm — a deep, dark, gloomy pit! It's far too wide even for the Lion to leap across.\"",
 	"Scarecrow: \"Look at that towering pine right on the edge of the pit! If the Tin Man chops it cleanly, it will fall straight across as a bridge.\"",
 	"Lion: \"My paws won't fell a tree that thick — this is a job for a steady heart and a sharp axe!\"",
-	"Tin Man: \"Stand back, friends! I'll take the lead — chop this pine three times (E or F) so I can fell our bridge across the gloomy pit!\"",
+	"Tin Man: \"Stand back, friends! I'll take the lead — press F three times to swing my axe and fell our bridge across the gloomy pit!\"",
 ]
 
 func _enter_tree() -> void:
@@ -192,9 +192,10 @@ func _process(delta: float) -> void:
 				_advance_chasm2_counsel()
 			elif cur_lead_id != &"tinman":
 				if hud and hud.has_method("show_toast"):
-					hud.call("show_toast", "Switch to the Tin Man [3 / Tab] to chop down the Towering Pine!", 2.8)
+					hud.call("show_toast", "Switch to the Tin Man [3 / Tab] and press F to chop the Towering Pine!", 2.8)
 			else:
-				_chop_pine_once()
+				if hud and hud.has_method("show_toast"):
+					hud.call("show_toast", "Press F to swing the Tin Man's axe and chop the Towering Pine!", 2.4)
 		elif _pine_felled and near_chasm2_north:
 			_perform_pine_log_crossing(true)
 		elif _pine_felled and near_chasm2_south:
@@ -227,9 +228,9 @@ func _process(delta: float) -> void:
 			if not _chasm2_counsel_done:
 				hud.set_prompt("E  —  Hold council at the Gloomy Pit (%d/%d)" % [_chasm2_counsel_idx + 1, CHASM2_COUNSEL_LINES.size()])
 			elif cur_lead_id == &"tinman":
-				hud.set_prompt("E / F  —  Chop the Towering Pine (%d/%d)" % [_pine_chops, PINE_CHOPS_NEEDED])
+				hud.set_prompt("F  —  Swing Tin Man's Axe at the Towering Pine (%d/%d)" % [_pine_chops, PINE_CHOPS_NEEDED])
 			else:
-				hud.set_prompt("Switch to Tin Man [3 / Tab], then E / F  —  Chop the Towering Pine (%d/%d)" % [_pine_chops, PINE_CHOPS_NEEDED])
+				hud.set_prompt("Switch to Tin Man [3 / Tab], then F  —  Chop the Towering Pine (%d/%d)" % [_pine_chops, PINE_CHOPS_NEEDED])
 		elif _pine_felled and near_chasm2_north:
 			hud.set_prompt("E  —  Walk across the Fallen Pine Log bridge!")
 		elif _pine_felled and near_chasm2_south:
@@ -798,8 +799,8 @@ func _fell_pine_bridge(auto_cross: bool = false) -> void:
 	if fx and fx.has_method("ring"):
 		fx.call("ring", self, PINE_POS + Vector3(0, 0.6, 0), Color(0.95, 0.80, 0.35), 3.8, 0.48)
 	var dui := get_node_or_null("/root/DialogueUI")
-	if dui and dui.has_method("say_line"):
-		dui.say_line("Tin Man: \"TIMBER! Follow me across the fallen pine trunk, friends!\"", true)
+	if dui and dui.has_method("say"):
+		dui.say("Tin Man", "TIMBER! Follow me across the fallen pine trunk, friends!", true, 2.6)
 	var sm := get_node_or_null("/root/SaveManager")
 	if sm and sm.has_method("add_desire"):
 		sm.call("add_desire", 20, "Kalidah Pine Bridge")
@@ -838,7 +839,7 @@ func _set_beat(next: Beat) -> void:
 			if _pine_felled:
 				_set_beat(Beat.ROAD_TO_POPPIES)
 				return
-			hud.set_objective("A Second Great Chasm blocks the road! Hold council (E), then switch to Tin Man [3 / Tab] to chop the Towering Pine!")
+			hud.set_objective("A Second Great Chasm blocks the road! Chop the Towering Pine three times with Tin Man's Axe [F]!")
 		Beat.ROAD_TO_POPPIES:
 			hud.set_objective("FINAL STEP (L3a): Press E at the fallen pine log to walk across to the Poppy Field Gate (E).")
 
@@ -951,7 +952,7 @@ func _build_world() -> void:
 		cone.material_override = needle_m
 		cone.position = Vector3(0, 10.5 + float(ci) * 2.1, 0)
 		_pine_pivot.add_child(cone)
-	WorldKit.make_world_badge(self, PINE_POS + Vector3(0.0, 2.6, -0.6), "✦  ANCIENT PINE  ·  CHOP BRIDGE [E / F]", Color(0.85, 0.95, 0.68), 9.0)
+	WorldKit.make_world_badge(self, PINE_POS + Vector3(0.0, 2.6, -0.6), "✦  ANCIENT PINE  ·  AXE CHOP [F]", Color(0.85, 0.95, 0.68), 9.0)
 
 	# Solid walkable Pine Bridge collider (enabled as soon as pine falls!)
 	_pine_bridge_body = StaticBody3D.new()

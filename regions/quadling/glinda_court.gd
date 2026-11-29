@@ -112,6 +112,9 @@ func _process(delta: float) -> void:
 	# Auto-open CHOICE when player reaches the pad during REVEAL.
 	if beat == Beat.REVEAL and _near_home:
 		_set_beat(Beat.CHOICE)
+		var p_home := get_node_or_null("/root/Party")
+		if p_home and p_home.has_method("set_leader"):
+			p_home.call("set_leader", &"dorothy")
 		if player and player.has_method("select_armament_by_name"):
 			player.call("select_armament_by_name", "Silver Heel-Click")
 	if Input.is_action_just_pressed("interact"):
@@ -349,6 +352,8 @@ func _advance_glinda() -> void:
 	if _glinda_line >= _glinda_lines.size():
 		if p_cam and p_cam.has_method("exit_dialogue_shot"):
 			p_cam.call("exit_dialogue_shot")
+		if p_cam and p_cam.has_method("set_leader"):
+			p_cam.call("set_leader", &"dorothy")
 		_set_beat(Beat.REVEAL)
 		return
 	var line: String = _glinda_lines[_glinda_line]
@@ -374,6 +379,8 @@ func _advance_glinda() -> void:
 	if _glinda_line >= _glinda_lines.size():
 		if p_cam and p_cam.has_method("exit_dialogue_shot"):
 			p_cam.call("exit_dialogue_shot")
+		if p_cam and p_cam.has_method("set_leader"):
+			p_cam.call("set_leader", &"dorothy")
 		_set_beat(Beat.REVEAL)
 
 func _set_beat(next: Beat) -> void:
