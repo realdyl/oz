@@ -231,6 +231,8 @@ func _build_world() -> void:
 	env.environment = e
 	add_child(env)
 	_add_map_border(PLAY_BOUND_X + 4.0, PLAY_BOUND_Z + 4.0)
+	# Gleaming Emerald City skyline visible on the horizon ahead down the Yellow Brick Road (-Z)!
+	WorldKit.add_emerald_skyline(self, Vector3(0.0, 0.0, -145.0))
 	var sign_glinda := WorldKit.make_wooden_signpost(Vector3(-3.8, 0.0, 22.0), "GLINDA'S COURT", Color(1.0, 0.65, 0.85), GLINDA_POS)
 	add_child(sign_glinda)
 
@@ -278,7 +280,7 @@ func _spawn_party() -> void:
 	add_child(player)
 	player.global_position = YBR_SPAWN
 	if player.has_method("empower_shoes"):
-		player.empower_shoes()
+		player.empower_shoes(true)
 	scarecrow = SCARECROW_SCENE.instantiate()
 	add_child(scarecrow)
 	scarecrow.global_position = YBR_SPAWN + Vector3(-2.2, 0, 2.5)
@@ -302,6 +304,8 @@ func _spawn_party() -> void:
 		if party.has_method("set_present"):
 			for id in [&"dorothy", &"scarecrow", &"lion", &"tinman"]:
 				party.call("set_present", id, true)
+		if party.has_method("face_all_forward"):
+			party.call_deferred("face_all_forward", 0.0)
 
 func _spawn_glinda() -> void:
 	glinda = CharacterBody3D.new()

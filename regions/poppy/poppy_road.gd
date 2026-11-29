@@ -692,7 +692,7 @@ func _spawn_party() -> void:
 	if "_yaw" in player:
 		player.set("_yaw", PI)
 	if player.has_method("empower_shoes"):
-		player.empower_shoes()
+		player.empower_shoes(true)
 	scarecrow = SCARECROW_SCENE.instantiate()
 	add_child(scarecrow)
 	scarecrow.global_position = YBR_SPAWN + Vector3(-2.2, 0, 2.2)

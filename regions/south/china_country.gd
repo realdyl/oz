@@ -258,6 +258,8 @@ func _build_world() -> void:
 	WorldKit.apply_aaa_post_processing(e, "glinda")
 	env.environment = e
 	add_child(env)
+	# Gleaming Emerald City skyline visible ahead along the Yellow Brick Road horizon (+Z)!
+	WorldKit.add_emerald_skyline(self, Vector3(0.0, 0.0, 165.0))
 
 func _add_porcelain_plaza() -> void:
 	# Gleaming White-and-Cobalt Glazed Porcelain Country (-22..+22) bounded by climbable Porcelain Stile Walls!
@@ -361,7 +363,7 @@ func _spawn_party() -> void:
 	add_child(player)
 	player.global_position = SPAWN_POS
 	if player.has_method("empower_shoes"):
-		player.empower_shoes()
+		player.empower_shoes(true)
 	scarecrow = SCARECROW_SCENE.instantiate()
 	add_child(scarecrow)
 	scarecrow.global_position = SPAWN_POS + Vector3(-2.0, 0.0, -2.0)

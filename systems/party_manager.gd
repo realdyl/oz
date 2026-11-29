@@ -462,13 +462,24 @@ func register(id: StringName, body: CharacterBody3D, unlocked: bool = false) -> 
 func face_all_forward(yaw_rad: float) -> void:
 	if _camera_rig and is_instance_valid(_camera_rig):
 		_camera_rig.rotation.y = yaw_rad
+	var all_actors: Array[Node3D] = []
 	for b in _members.values():
-		if b is Node3D and is_instance_valid(b):
-			var vis := (b as Node3D).get_node_or_null("Visual") as Node3D
-			if vis:
-				vis.rotation.y = yaw_rad
-			if "_yaw" in b:
-				b.set("_yaw", yaw_rad)
+		if b is Node3D and is_instance_valid(b) and not all_actors.has(b):
+			all_actors.append(b as Node3D)
+	if get_tree():
+		for t in get_tree().get_nodes_in_group("toto"):
+			if t is Node3D and is_instance_valid(t) and not all_actors.has(t):
+				all_actors.append(t as Node3D)
+	for b in all_actors:
+		if "_empower_tween" in b:
+			var et = b.get("_empower_tween")
+			if et is Tween and (et as Tween).is_valid():
+				(et as Tween).kill()
+		var vis := b.get_node_or_null("Visual") as Node3D
+		if vis:
+			vis.rotation.y = yaw_rad
+		if "_yaw" in b:
+			b.set("_yaw", yaw_rad)
 
 func set_present(id: StringName, on: bool = true) -> void:
 	_present[id] = on

@@ -448,6 +448,8 @@ func _build_world() -> void:
 	WorldKit.apply_aaa_post_processing(e, "winkie")
 	env.environment = e
 	add_child(env)
+	# Gleaming Emerald City skyline towering ahead down the Yellow Brick Road horizon (+Z) beyond the towering pine!
+	WorldKit.add_emerald_skyline(self, Vector3(0.0, 0.0, 165.0))
 
 func _make_pine_hit_script() -> GDScript:
 	var s := GDScript.new()
@@ -468,7 +470,7 @@ func _spawn_party() -> void:
 	add_child(player)
 	player.global_position = SPAWN_POS
 	if player.has_method("empower_shoes"):
-		player.empower_shoes()
+		player.empower_shoes(true)
 	scarecrow = SCARECROW_SCENE.instantiate()
 	add_child(scarecrow)
 	scarecrow.global_position = SPAWN_POS + Vector3(-2.0, 0.0, -2.0)

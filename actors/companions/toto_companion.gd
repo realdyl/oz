@@ -601,10 +601,32 @@ func _physics_process(delta: float) -> void:
 
 func _do_bark() -> void:
 	bark_timer = bark_cooldown
+	var fx := get_node_or_null("/root/CombatFx")
+	# If Toto is standing ON TOP of a destructible vase, he jumps up and tries to stomp it — but fails because he's too small!
+	for dp_top in get_tree().get_nodes_in_group("destructibles"):
+		if not is_instance_valid(dp_top) or not (dp_top is Node3D):
+			continue
+		var vp_top := (dp_top as Node3D).global_position
+		var d_top := Vector2(vp_top.x - global_position.x, vp_top.z - global_position.z).length()
+		if (global_position.y - vp_top.y) >= 0.22 and d_top < 1.15:
+			play_bark()
+			velocity.y = 5.4
+			if fx and fx.has_method("label"):
+				fx.call("label", self, global_position + Vector3(0.0, 0.95, 0.0), "*tink!* Too small!", Color(1.0, 0.88, 0.72))
+			if DisplayServer.get_name() not in ["headless", "Dummy"]:
+				var tw := get_tree().create_tween()
+				tw.tween_interval(0.16)
+				tw.tween_callback(func():
+					if is_instance_valid(self):
+						velocity.y = -6.5
+						play_flourish()
+					if fx and fx.has_method("ring"):
+						fx.call("ring", self if is_instance_valid(self) else dp_top, vp_top + Vector3(0.0, 0.52, 0.0), Color(0.95, 0.86, 0.74), 0.95, 0.28)
+				)
+			return
 	play_bark()
 	var vis := get_node_or_null("Visual") as Node3D
 	var forward := -vis.global_transform.basis.z if vis else Vector3(0, 0, -1)
-	var fx := get_node_or_null("/root/CombatFx")
 	if fx and fx.has_method("bark_wave"):
 		fx.call("bark_wave", self, global_position, forward)
 	var eff_rad := bark_radius + (1.4 if outfit_id == "toto_silver_collar" else 0.0)

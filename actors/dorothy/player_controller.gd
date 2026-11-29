@@ -47,6 +47,7 @@ var _combo_step: int = 0
 var _combo_reset_t: float = 0.0
 var _rapture_t: float = 0.0
 var _prev_vis_yaw: float = 0.0
+var _empower_tween: Tween = null
 
 @onready var visual: Node3D = $Visual
 @onready var camera_pivot: Node3D = $CameraPivot
@@ -749,7 +750,7 @@ func stumble(from: Vector3) -> void:
 func is_intangible() -> bool:
 	return iframe_timer > 0.0
 
-func empower_shoes() -> void:
+func empower_shoes(silent: bool = false) -> void:
 	shoes_claimed = true
 	blink_distance = 5.0
 	blink_cooldown = 0.32
@@ -764,14 +765,17 @@ func empower_shoes() -> void:
 			for c in body.get_children():
 				c.free()
 			body.call("_build")
-	# Choreographed "putting on the Silver Shoes" dip-twirl + ankle sparkle ring!
-	if visual and DisplayServer.get_name() not in ["headless", "Dummy"]:
+	# Choreographed "putting on the Silver Shoes" dip-twirl + ankle sparkle ring (skipped on silent level-load re-equip!)
+	if not silent and visual and DisplayServer.get_name() not in ["headless", "Dummy"]:
+		if _empower_tween and _empower_tween.is_valid():
+			_empower_tween.kill()
 		var tw := create_tween()
+		_empower_tween = tw
 		tw.tween_property(visual, "position:y", -0.14, 0.22).set_ease(Tween.EASE_OUT)
 		tw.parallel().tween_property(visual, "rotation_degrees:x", 18.0, 0.22)
 		tw.tween_property(visual, "position:y", 0.03, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.parallel().tween_property(visual, "rotation_degrees:x", 0.0, 0.28)
-		tw.parallel().tween_property(visual, "rotation:y", visual.rotation.y + TAU, 0.45)
+		tw.parallel().tween_property(visual, "rotation:y", TAU, 0.45).as_relative()
 		if CombatFx and CombatFx.has_method("flash_sphere"):
 			CombatFx.flash_sphere(self, global_position + Vector3(0, 0.16, 0), Color(0.92, 0.96, 1.0), 0.95, 0.45)
 			CombatFx.label(self, global_position, "✦ SILVER SHOES EQUIPPED ✦", Color(0.94, 0.98, 1.0))

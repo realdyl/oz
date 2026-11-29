@@ -220,6 +220,8 @@ func _build_world() -> void:
 	# Map border rails — north edge past the Emerald gate pad
 	_add_map_border(PLAY_BOUND_X + 4.0, PLAY_BOUND_Z + 4.0)
 	WorldKit.add_horizon_hills(self, PLAY_BOUND_X + 4.0, PLAY_BOUND_Z + 4.0, Color(0.10, 0.09, 0.12))
+	# Gleaming Emerald City skyline towering ahead down the Yellow Brick Road horizon (-Z)!
+	WorldKit.add_emerald_skyline(self, Vector3(0.0, 0.0, -140.0))
 
 func _add_map_border(half_x: float, half_z: float) -> void:
 	var h := 3.5
@@ -266,7 +268,7 @@ func _spawn_party() -> void:
 	# Peaceful outer road spawn at z = +58 so player walks progressively into the Winkie Siege!
 	player.global_position = Vector3(0, 0.08, 58)
 	if player.has_method("empower_shoes"):
-		player.empower_shoes()
+		player.empower_shoes(true)
 	scarecrow = SCARECROW_SCENE.instantiate()
 	add_child(scarecrow)
 	scarecrow.global_position = Vector3(-2.5, 0.08, 60.5)
@@ -291,6 +293,8 @@ func _spawn_party() -> void:
 		if party.has_method("set_present"):
 			for id in [&"dorothy", &"scarecrow", &"lion", &"tinman"]:
 				party.call("set_present", id, true)
+		if party.has_method("face_all_forward"):
+			party.call_deferred("face_all_forward", 0.0)
 
 func _spawn_court_guards() -> void:
 	# Stage 1 (Outer Winkie Road z=+34): Only 2 Vanguard guards greet you down the road (zero instant swarm!)
