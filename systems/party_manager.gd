@@ -217,9 +217,9 @@ func enter_dialogue_shot(speaker_node: Node3D, listener_node: Node3D, is_reverse
 		desired_dist = 2.15
 
 	if is_giant_wiz:
-		# Grand theatrical framing showing the entire blazing Emerald Projection Head & Astrolabe Halo!
-		_dlg_target_pos = sp + Vector3(0.0, -1.65, 11.4) + side * 1.15
-		_dlg_target_look = sp + Vector3(0.0, 0.15, 0.0)
+		# Restored Grand Wide Throne-Hall Shot: frames the ENTIRE party looking up at the full Oz Projection Head!
+		_dlg_target_pos = sp + Vector3(0.0, -3.5, 18.8) + side * 1.65
+		_dlg_target_look = sp + Vector3(0.0, -2.1, 0.0)
 	else:
 		# Place the camera STRICTLY inside the open stage (< 46% of the gap toward listener)
 		# so neither the NPC (behind camera when party talks) nor companions (spread on arc) can ever occlude the shot!
@@ -252,6 +252,8 @@ func enter_dialogue_shot(speaker_node: Node3D, listener_node: Node3D, is_reverse
 		else:
 			_dlg_cam.global_position = _dlg_target_pos
 		_dlg_cam.current = true
+	if _dlg_cam and is_instance_valid(_dlg_cam):
+		_dlg_cam.fov = 54.0 if is_giant_wiz else 42.0
 	_dlg_active = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var dui := get_node_or_null("/root/DialogueUI")

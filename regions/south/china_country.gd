@@ -457,15 +457,26 @@ func take_damage(amount: int, src: Vector3, _tags: Dictionary = {}) -> void:
 		add_to_group("enemies_dead")
 		collision_layer = 0
 		velocity = Vector3.ZERO
-		# Pass out naturally sideways ON TOP of the forest floor (never sinking underground!)
+		# Natural Spider Death-Curl ON TOP of the forest floor (all 8 legs curled upward/inward, ZERO underground clipping!)
 		var vis := get_node_or_null("Visual") as Node3D
-		if vis and DisplayServer.get_name() not in ["headless", "Dummy"]:
-			var tw := create_tween().set_parallel(true)
-			tw.tween_property(vis, "rotation_degrees", Vector3(8.0, vis.rotation_degrees.y, 76.0), 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			tw.tween_property(vis, "position:y", 0.88, 0.55).set_ease(Tween.EASE_OUT)
-		elif vis:
-			vis.rotation_degrees = Vector3(8.0, vis.rotation_degrees.y, 76.0)
-			vis.position.y = 0.88
+		if vis:
+			var leg_idx := 0
+			for ch in vis.get_children():
+				if ch is Node3D and not (ch is MeshInstance3D):
+					var side_s := -1.0 if leg_idx < 4 else 1.0
+					if DisplayServer.get_name() in ["headless", "Dummy"]:
+						(ch as Node3D).rotation_degrees.z = -side_s * 62.0
+					else:
+						var ltw := create_tween()
+						ltw.tween_property(ch, "rotation_degrees:z", -side_s * 62.0, 0.52).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+					leg_idx += 1
+			if DisplayServer.get_name() in ["headless", "Dummy"]:
+				vis.position.y = -0.35
+				vis.rotation_degrees = Vector3(-8.0, vis.rotation_degrees.y, 6.0)
+			else:
+				var tw := create_tween().set_parallel(true)
+				tw.tween_property(vis, "position:y", -0.35, 0.52).set_ease(Tween.EASE_OUT)
+				tw.tween_property(vis, "rotation_degrees", Vector3(-8.0, vis.rotation_degrees.y, 6.0), 0.52).set_ease(Tween.EASE_OUT)
 		var sc := get_parent()
 		if sc and sc.has_method("on_enemy_down"):
 			sc.call("on_enemy_down", self)

@@ -45,6 +45,7 @@ var _counsel_done: bool = false
 var _pine_felled: bool = false
 var _pine_pivot: Node3D = null
 var _pine_bridge_body: StaticBody3D = null
+var _chasm2_barrier: StaticBody3D = null
 var _kalidahs: Array[CharacterBody3D] = []
 var _kalidah_kills: int = 0
 var _going: bool = false
@@ -210,10 +211,14 @@ func _fell_pine_bridge() -> void:
 	if _pine_felled:
 		return
 	_pine_felled = true
+	if _chasm2_barrier:
+		for c in _chasm2_barrier.get_children():
+			if c is CollisionShape3D:
+				(c as CollisionShape3D).set_deferred("disabled", true)
 	if _pine_bridge_body:
 		for c in _pine_bridge_body.get_children():
 			if c is CollisionShape3D:
-				(c as CollisionShape3D).disabled = false
+				(c as CollisionShape3D).set_deferred("disabled", false)
 	var fx := get_node_or_null("/root/CombatFx")
 	if fx and fx.has_method("ring"):
 		fx.call("ring", self, PINE_POS + Vector3(0, 0.6, 0), Color(0.95, 0.80, 0.35), 3.6, 0.45)
@@ -275,9 +280,63 @@ func _build_world() -> void:
 	_add_box(Vector3(0, -0.25, 8.0), Vector3(112, 0.5, 54.0), Color(0.18, 0.26, 0.16), "KalidahRidge")
 	_add_box(Vector3(0, -0.25, 78.0), Vector3(112, 0.5, 60.0), Color(0.24, 0.42, 0.24), "SouthPlateau")
 
-	# Deep misty abyssal gorge floors beneath Chasm 1 & Chasm 2 (visual depth!)
-	_add_box(Vector3(0, -9.5, -25.0), Vector3(116, 0.5, 14.0), Color(0.05, 0.06, 0.09), "AbyssFloor1")
-	_add_box(Vector3(0, -9.5, 41.5), Vector3(116, 0.5, 15.0), Color(0.05, 0.06, 0.09), "AbyssFloor2")
+	# Deep Raging Canyon Rivers & Sheer Rocky Cliff Walls inside Chasm 1 & Chasm 2 (unmistakably impassable!)
+	var river_m := StandardMaterial3D.new()
+	river_m.albedo_color = Color(0.06, 0.34, 0.44, 0.92)
+	river_m.roughness = 0.08
+	river_m.metallic = 0.35
+	river_m.emission_enabled = true
+	river_m.emission = Color(0.05, 0.24, 0.32)
+	river_m.emission_energy_multiplier = 0.55
+	var foam_m := StandardMaterial3D.new()
+	foam_m.albedo_color = Color(0.84, 0.95, 0.98, 0.78)
+	foam_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	foam_m.emission_enabled = true
+	foam_m.emission = Color(0.76, 0.92, 0.96)
+	foam_m.emission_energy_multiplier = 0.45
+	var cliff_m := StandardMaterial3D.new()
+	cliff_m.albedo_color = Color(0.18, 0.16, 0.17)
+	cliff_m.roughness = 0.95
+	for chasm_z in [-25.0, 41.5]:
+		var cz := float(chasm_z)
+		# Deep canyon water surface + foaming rapids streaks
+		var r_mi := MeshInstance3D.new()
+		var r_box := BoxMesh.new(); r_box.size = Vector3(116.0, 0.35, 13.8)
+		r_mi.mesh = r_box; r_mi.material_override = river_m
+		r_mi.position = Vector3(0.0, -3.6, cz)
+		add_child(r_mi)
+		for fi in range(5):
+			var fm := MeshInstance3D.new()
+			var fb := BoxMesh.new(); fb.size = Vector3(110.0, 0.06, 0.48)
+			fm.mesh = fb; fm.material_override = foam_m
+			fm.position = Vector3(0.0, -3.38, cz - 4.4 + float(fi) * 2.2)
+			add_child(fm)
+		# Sheer rocky canyon walls dropping from road rim down into the rushing river!
+		for rim_z in [cz - 6.6, cz + 6.6]:
+			var w_mi := MeshInstance3D.new()
+			var w_box := BoxMesh.new(); w_box.size = Vector3(112.0, 4.2, 0.9)
+			w_mi.mesh = w_box; w_mi.material_override = cliff_m
+			w_mi.position = Vector3(0.0, -2.1, float(rim_z))
+			add_child(w_mi)
+		# Broken yellow-brick danger brink stones & jagged boulders lining the canyon drop-off!
+		for bx in [-4.5, -2.4, 2.4, 4.5, -8.2, 8.2]:
+			var rock := MeshInstance3D.new()
+			var rs := SphereMesh.new(); rs.radius = 0.62; rs.height = 0.85
+			rock.mesh = rs; rock.material_override = cliff_m
+			rock.position = Vector3(float(bx), 0.12, cz - 6.35)
+			add_child(rock)
+
+	# Full-width IMPASSABLE Canyon Barrier on Chasm 2 until Tin Man chops down the Towering Pine!
+	_chasm2_barrier = StaticBody3D.new()
+	_chasm2_barrier.name = "Chasm2ImpassableBarrier"
+	_chasm2_barrier.collision_layer = 1
+	add_child(_chasm2_barrier)
+	_chasm2_barrier.global_position = Vector3(0.0, 3.0, 35.1)
+	var bar_col := CollisionShape3D.new()
+	var bar_sh := BoxShape3D.new()
+	bar_sh.size = Vector3(114.0, 8.0, 1.2)
+	bar_col.shape = bar_sh
+	_chasm2_barrier.add_child(bar_col)
 
 	# Walkable Gnarled Ancient Root-Arch on far west of Chasm 1 so companions never get stranded!
 	_add_box(Vector3(-9.5, -0.08, -25.0), Vector3(2.8, 0.28, 13.6), Color(0.26, 0.18, 0.12), "AncientRootBridge")
