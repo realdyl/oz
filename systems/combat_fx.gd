@@ -40,6 +40,108 @@ func hit_sparks(host: Node3D, pos: Vector3, color: Color = Color(1.0, 0.78, 0.28
 	flash_sphere(host, pos, color, 0.44, 0.16)
 	ring(host, pos, color.lightened(0.22), 1.15, 0.20)
 
+## Beautified 2026 Tin Man Oil-Slick Trail: glossy iridescent amber-obsidian puddles + rainbow rim sheen + flying oil droplets!
+func oil_slick_trail(host: Node3D, origin: Vector3, forward: Vector3, life: float = 5.2) -> void:
+	var root := _host_root(host)
+	if root == null:
+		return
+	var fwd := forward
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.05 else Vector3.FORWARD
+	var right := Vector3(-fwd.z, 0.0, fwd.x)
+
+	# 1. Five overlapping glossy iridescent oil puddles along the skate path
+	for i in range(5):
+		var fi := float(i)
+		var p_pos := origin + fwd * (fi * 1.15 - 0.4) + right * sin(fi * 1.9) * 0.26
+		p_pos.y = origin.y + 0.032 + fi * 0.002
+		var rad := lerpf(1.25, 0.88, fi / 4.0)
+
+		var puddle := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = rad
+		cyl.bottom_radius = rad * 1.06
+		cyl.height = 0.028
+		cyl.radial_segments = 24
+		puddle.mesh = cyl
+		var oil_mat := StandardMaterial3D.new()
+		oil_mat.albedo_color = Color(0.06, 0.05, 0.09, 0.90)
+		oil_mat.metallic = 0.92
+		oil_mat.roughness = 0.07
+		oil_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		oil_mat.rim_enabled = true
+		oil_mat.rim = 0.85
+		oil_mat.rim_tint = 0.75
+		oil_mat.emission_enabled = true
+		# Subtle golden-cyan iridescent oil slick shimmer
+		oil_mat.emission = Color(0.72, 0.54, 0.16) if (i % 2 == 0) else Color(0.18, 0.62, 0.72)
+		oil_mat.emission_energy_multiplier = 0.45
+		puddle.material_override = oil_mat
+		root.add_child(puddle)
+		puddle.global_position = p_pos
+		puddle.scale = Vector3(0.18, 1.0, 0.18)
+
+		# Rainbow-gold specular swirl ring riding on top of each puddle
+		var sheen := MeshInstance3D.new()
+		var tor := TorusMesh.new()
+		tor.inner_radius = rad * 0.56
+		tor.outer_radius = rad * 0.74
+		sheen.mesh = tor
+		var sheen_mat := StandardMaterial3D.new()
+		sheen_mat.albedo_color = Color(1.0, 0.82, 0.34, 0.52) if (i % 2 == 0) else Color(0.42, 0.90, 0.98, 0.48)
+		sheen_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sheen_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sheen_mat.emission_enabled = true
+		sheen_mat.emission = sheen_mat.albedo_color
+		sheen_mat.emission_energy_multiplier = 1.4
+		sheen.material_override = sheen_mat
+		puddle.add_child(sheen)
+		sheen.position = Vector3(0.0, 0.018, 0.0)
+		sheen.rotation_degrees.x = 90.0
+
+		if DisplayServer.get_name() in ["headless", "Dummy"]:
+			puddle.queue_free()
+			continue
+		var tw := host.get_tree().create_tween()
+		tw.tween_property(puddle, "scale", Vector3(1.08, 1.0, 1.22), 0.18 + fi * 0.04).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(maxf(0.5, life - 0.95))
+		tw.tween_property(oil_mat, "albedo_color:a", 0.0, 0.65)
+		tw.parallel().tween_property(sheen_mat, "albedo_color:a", 0.0, 0.65)
+		tw.parallel().tween_property(puddle, "scale", Vector3(0.4, 1.0, 0.4), 0.65)
+		tw.tween_callback(puddle.queue_free)
+
+	# 2. Spraying ballistic amber-gold oil droplets kicking off Tin Man's heels!
+	if DisplayServer.get_name() in ["headless", "Dummy"]:
+		return
+	for di in range(14):
+		var drop := MeshInstance3D.new()
+		var sph := SphereMesh.new()
+		sph.radius = randf_range(0.045, 0.095)
+		sph.height = sph.radius * 2.1
+		drop.mesh = sph
+		var dm := StandardMaterial3D.new()
+		var is_gold := (di % 3 != 0)
+		dm.albedo_color = Color(0.98, 0.78, 0.24, 0.94) if is_gold else Color(0.14, 0.12, 0.18, 0.95)
+		dm.metallic = 0.88
+		dm.roughness = 0.08
+		dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dm.emission_enabled = is_gold
+		dm.emission = Color(1.0, 0.82, 0.30)
+		dm.emission_energy_multiplier = 1.6
+		drop.material_override = dm
+		root.add_child(drop)
+		var start_p := origin + Vector3(0, 0.22, 0) + fwd * randf_range(-0.2, 0.9)
+		drop.global_position = start_p
+		var side_v := right * randf_range(-1.6, 1.6)
+		var end_p := start_p - fwd * randf_range(0.6, 2.2) + side_v
+		end_p.y = origin.y + 0.04
+		var mid_p := start_p.lerp(end_p, 0.45) + Vector3(0, randf_range(0.55, 1.15), 0)
+		var dtw := host.get_tree().create_tween()
+		dtw.tween_property(drop, "global_position", mid_p, 0.18).set_ease(Tween.EASE_OUT)
+		dtw.tween_property(drop, "global_position", end_p, 0.24).set_ease(Tween.EASE_IN)
+		dtw.parallel().tween_property(dm, "albedo_color:a", 0.0, 0.24)
+		dtw.tween_callback(drop.queue_free)
+
 func slash_box(host: Node3D, origin: Vector3, forward: Vector3, color: Color, size := Vector3(0.9, 0.2, 1.1), life: float = 0.14) -> void:
 	var root := _host_root(host)
 	if root == null:

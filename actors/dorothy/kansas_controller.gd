@@ -166,7 +166,7 @@ func _anim(delta: float) -> void:
 	if Input.is_action_just_pressed("interact") and body and body.has_method("play_interact"):
 		var in_dlg: bool = Party != null and Party.has_method("is_dialogue_active") and Party.is_dialogue_active()
 		var dui_k := get_node_or_null("/root/DialogueUI")
-		var dlg_vis: bool = dui_k != null and bool(dui_k.get("visible"))
+		var dlg_vis: bool = dui_k != null and dui_k.has_method("is_showing") and dui_k.call("is_showing") == true
 		if not in_dlg and not dlg_vis:
 			body.call("play_interact")
 	if body:

@@ -277,14 +277,31 @@ func _use_tin_armament() -> void:
 	fwd.y = 0.0
 	fwd = fwd.normalized() if fwd.length() > 0.05 else Vector3.FORWARD
 	match _armament_idx:
-		0: # Oil-Slick Slide — forward skate surge + trips foes!
-			velocity.x = fwd.x * 16.0
-			velocity.z = fwd.z * 16.0
-			CombatFx.ring(self, global_position, Color(0.95, 0.76, 0.28), 2.8, 0.35)
-			CombatFx.label(self, global_position + Vector3(0, 1.4, 0), "✦ OIL-SLICK SLIDE!", Color(1.0, 0.84, 0.36))
+		0: # Oil-Slick Slide — beautified iridescent oil-slick trail + rapid skate surge + trips foes & sweeps whimsies!
+			if body and body.has_method("play_flourish"):
+				body.call("play_flourish")
+			velocity.x = fwd.x * 18.5
+			velocity.z = fwd.z * 18.5
+			if CombatFx.has_method("oil_slick_trail"):
+				CombatFx.oil_slick_trail(self, global_position, fwd, 5.2)
+			CombatFx.ring(self, global_position + Vector3(0, 0.08, 0), Color(0.98, 0.80, 0.28), 3.1, 0.38)
+			CombatFx.flash_sphere(self, global_position + Vector3(0, 0.35, 0), Color(1.0, 0.84, 0.36), 0.75, 0.22)
+			CombatFx.label(self, global_position + Vector3(0, 1.5, 0), "✦ OIL-SLICK SLIDE!", Color(1.0, 0.86, 0.38))
+			var afx_o := get_node_or_null("/root/AudioFx")
+			if afx_o and afx_o.has_method("play"):
+				afx_o.play("blink", -4.0)
+			# Glide-collect whimsies & shatter vases along the slick!
+			var wh_o := get_node_or_null("/root/Whimsy")
+			if wh_o and wh_o.has_method("smash_collect_near"):
+				wh_o.call("smash_collect_near", global_position, fwd, 5.4, self)
+			for dp in get_tree().get_nodes_in_group("destructibles"):
+				if dp is Node3D and is_instance_valid(dp) and (dp as Node3D).global_position.distance_to(global_position + fwd * 2.2) <= 3.8 and dp.has_method("take_damage"):
+					dp.call("take_damage", 18, global_position, {"armor_break": true})
 			for e in get_tree().get_nodes_in_group("enemies"):
-				if e is Node3D and is_instance_valid(e) and not e.is_in_group("enemies_dead") and (e as Node3D).global_position.distance_to(global_position) <= 3.8:
-					if e.has_method("apply_bind"): e.call("apply_bind", 2.4)
+				if e is Node3D and is_instance_valid(e) and not e.is_in_group("enemies_dead") and (e as Node3D).global_position.distance_to(global_position + fwd * 2.0) <= 4.6:
+					if e.has_method("apply_bind"): e.call("apply_bind", 3.2)
+					if e.has_method("take_damage"): e.call("take_damage", 12, global_position, {"knockback": 6.0})
+					CombatFx.label(self, (e as Node3D).global_position + Vector3(0, 1.5, 0), "✦ SLIPPED!", Color(1.0, 0.84, 0.34))
 		1: # Steam Overdrive — pressurized white steam burst + speed boost!
 			_steam_boost_t = 5.0
 			CombatFx.flash_sphere(self, global_position + Vector3(0, 1.2, 0), Color(0.92, 0.96, 1.0), 1.8, 0.35)

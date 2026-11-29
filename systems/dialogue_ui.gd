@@ -488,6 +488,9 @@ func set_cinema_letterbox(on: bool) -> void:
 	tw.tween_property(_bar_top, "offset_bottom", target_h, 0.28)
 	tw.tween_property(_bar_bot, "offset_top", -target_h, 0.28)
 
+func is_showing() -> bool:
+	return _box != null and is_instance_valid(_box) and _box.visible
+
 func clear() -> void:
 	_reset_current_speaker_mouth()
 	if _voice_player and _voice_player.playing:
