@@ -552,23 +552,31 @@ func _physics_process(delta: float) -> void:
 			if target_body == null or not is_instance_valid(target_body):
 				return
 			var parked := bool(target_body.get("parked")) if "parked" in target_body else false
-			var target_pos := target_body.global_position + _follow_offset
+			var loco_f := get_node_or_null("/root/Locomotion")
+			var target_pos: Vector3 = loco_f.call("party_formation_slot", self, target_body) if (loco_f and loco_f.has_method("party_formation_slot")) else (target_body.global_position + _follow_offset)
 			if parked:
-				target_pos = target_body.global_position + Vector3(0.75, 0.0, 0.45)
+				target_pos = target_body.global_position + Vector3(1.15, 0.0, 0.75)
 			var to := target_pos - global_position
 			to.y = 0.0
 			var dist := to.length()
 			if dist > 18.0:
 				global_position = target_pos
-			elif dist > 0.45:
+			elif dist > 0.55:
 				var dir := to / dist
-				var loco_f := get_node_or_null("/root/Locomotion")
 				var party_running := loco_f != null and loco_f.has_method("is_party_running") and bool(loco_f.call("is_party_running"))
 				spd = clampf(dist * 3.8, 7.6, 11.5) if party_running else clampf(dist * 2.2, 2.2, 4.8)
 				global_position += dir * spd * delta
 				global_position.y = lerpf(global_position.y, target_body.global_position.y, clampf(8.0 * delta, 0.0, 1.0))
 				if vis:
 					vis.rotation.y = lerp_angle(vis.rotation.y, atan2(-dir.x, -dir.z), 10.0 * delta)
+			# Keep Toto from ever clipping inside Dorothy or any companion
+			if loco_f and loco_f.has_method("apply_party_separation"):
+				velocity.x = 0.0
+				velocity.z = 0.0
+				loco_f.call("apply_party_separation", self, delta, false)
+				if Vector2(velocity.x, velocity.z).length() > 0.05:
+					global_position += Vector3(velocity.x, 0.0, velocity.z) * delta
+					spd = maxf(spd, Vector2(velocity.x, velocity.z).length())
 
 	if vis:
 		var yaw_d := angle_difference(_prev_vis_yaw, vis.rotation.y)

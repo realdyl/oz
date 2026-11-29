@@ -114,9 +114,9 @@ func _stage_party_for_dialogue(npc_node: Node3D) -> void:
 				front_dir = approach.normalized() if approach.length() > 0.25 else Vector3.BACK
 		_dlg_front_dir = front_dir
 
-		var arc_radius := 9.4 if is_wiz_proj else 3.15
+		var arc_radius := 9.4 if is_wiz_proj else 3.65
 		var count := party_list.size()
-		var span_deg := minf(68.0 if is_wiz_proj else 104.0, float(maxi(count - 1, 0)) * (18.0 if is_wiz_proj else 28.0))
+		var span_deg := minf(68.0 if is_wiz_proj else 118.0, float(maxi(count - 1, 0)) * (18.0 if is_wiz_proj else 30.0))
 
 		for i in range(count):
 			var m := party_list[i]

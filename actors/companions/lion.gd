@@ -119,6 +119,7 @@ func _physics_process(delta: float) -> void:
 			_roar()
 	else:
 		_ally_or_follow(delta)
+	Locomotion.apply_party_separation(self, delta, leading)
 	_anim(delta)
 	move_and_slide()
 
@@ -205,11 +206,11 @@ func _follow(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0.0, friction * delta * move_speed)
 		velocity.z = move_toward(velocity.z, 0.0, friction * delta * move_speed)
 		return
-	var to := follow_target.global_position - global_position
+	var slot: Vector3 = Locomotion.party_formation_slot(self, follow_target)
+	var to := slot - global_position
 	to.y = 0.0
 	var dist := to.length()
-	var want := follow_distance + 0.6
-	if dist > want:
+	if dist > 0.75:
 		var dir := to / dist
 		var steered: Vector3 = Locomotion.steer(self, dir)
 		if steered.length() > 0.05:

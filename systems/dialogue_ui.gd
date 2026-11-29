@@ -7,6 +7,7 @@ extends Node
 var tts_enabled: bool = true
 
 var _box: Control
+var _anchor: Control
 var _panel: PanelContainer
 var _nameplate: PanelContainer
 var _speaker: Label
@@ -93,22 +94,22 @@ func _build() -> void:
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_box)
 
-	# Center container at bottom with exact symmetrical 16:9 safe-area margin matching the top-left Objective card
-	var anchor := Control.new()
-	anchor.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	anchor.offset_left = 108.0
-	anchor.offset_right = -108.0
-	anchor.offset_top = -228.0
-	anchor.offset_bottom = -46.0
-	anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_box.add_child(anchor)
+	# Center container at bottom with exact symmetrical 16:9 safe-area margin (matches gameplay & dialogue equally)
+	_anchor = Control.new()
+	_anchor.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_anchor.offset_left = 108.0
+	_anchor.offset_right = -108.0
+	_anchor.offset_top = -228.0
+	_anchor.offset_bottom = -46.0
+	_anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_box.add_child(_anchor)
 
 	_panel = PanelContainer.new()
 	_panel.name = "Panel"
 	_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_panel.offset_top = 18.0
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	anchor.add_child(_panel)
+	_anchor.add_child(_panel)
 
 	_ornate_frame = OrnateFrame.new()
 	_ornate_frame.outer_pad = 9.0
@@ -224,7 +225,7 @@ func _build() -> void:
 	_nameplate.name = "Nameplate"
 	_nameplate.position = Vector2(38, 0)
 	_nameplate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	anchor.add_child(_nameplate)
+	_anchor.add_child(_nameplate)
 
 	_speaker = Label.new()
 	_speaker.add_theme_font_size_override("font_size", 15)
@@ -294,6 +295,13 @@ func _process(delta: float) -> void:
 		if blocked and get_tree() != null and get_tree().current_scene and "title_screen" in get_tree().current_scene.scene_file_path.to_lower():
 			_should_show = false
 		_box.visible = _should_show and not blocked
+	# Keep bottom dialogue card at the EXACT same elevated padding above the visible frame edge in both gameplay and cinema dialogue
+	if _anchor and _bar_bot:
+		var bot_bar := absf(_bar_bot.offset_top)
+		var want_bot := -46.0 - bot_bar
+		if absf(_anchor.offset_bottom - want_bot) > 0.1:
+			_anchor.offset_bottom = want_bot
+			_anchor.offset_top = want_bot - 182.0
 	if _visible_t > 0.0:
 		_visible_t = maxf(_visible_t - delta, 0.0)
 	# Advance queued narrations smoothly once the active timed narration finishes speaking!
@@ -560,6 +568,11 @@ func set_cinema_letterbox(on: bool) -> void:
 	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_bar_top, "offset_bottom", target_h, 0.28)
 	tw.tween_property(_bar_bot, "offset_top", -target_h, 0.28)
+
+func get_cinema_top_margin() -> float:
+	if _bar_top and is_instance_valid(_bar_top):
+		return maxf(0.0, _bar_top.offset_bottom)
+	return 0.0
 
 func is_showing() -> bool:
 	return _box != null and is_instance_valid(_box) and _box.visible

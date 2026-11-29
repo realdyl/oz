@@ -388,7 +388,7 @@ func _style_external_child(node: Node) -> void:
 func _relayout_left_external_labels() -> void:
 	if objective_panel == null:
 		return
-	var base_y := maxf(102.0, objective_panel.position.y + objective_panel.size.y + 8.0)
+	var base_y := maxf(86.0, objective_panel.position.y + objective_panel.size.y + 12.0)
 	for cname in ["Compass", "SleepMeter"]:
 		var n := get_node_or_null(cname) as Control
 		if n:
@@ -588,6 +588,14 @@ func _sync_dialogue_quiet_hours() -> void:
 		var box = dia.get("_box")
 		if box is Control and (box as Control).visible:
 			dia_open = true
+	# Keep top-left ObjectivePanel at the EXACT same 10px margin from the visible top edge in both gameplay and cinema dialogue
+	if objective_panel:
+		var top_bar := float(dia.call("get_cinema_top_margin")) if (dia and dia.has_method("get_cinema_top_margin")) else 0.0
+		var want_top := 10.0 + top_bar
+		if absf(objective_panel.offset_top - want_top) > 0.1:
+			objective_panel.offset_top = want_top
+			objective_panel.offset_bottom = want_top + 68.0
+			_relayout_left_external_labels()
 	if lead_bar:
 		lead_bar.visible = false
 	var want_combat_hud := (not kansas_mode) and (not dia_open)

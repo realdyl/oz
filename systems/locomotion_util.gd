@@ -303,3 +303,130 @@ func _blocked_tall(space: PhysicsDirectSpaceState3D, rid: RID, origin: Vector3, 
 		if not top.is_empty() and top.position.y <= floor_y + DEFAULT_STEP + 0.25:
 			return false
 	return true
+
+## Returns a generous personal-space radius (in meters) per playable character so no two party
+## members ever clip into one another or crowd unnaturally.
+func party_personal_radius(body: Node3D) -> float:
+	if body == null or not is_instance_valid(body):
+		return 0.78
+	var nm := body.name.to_lower()
+	if body.is_in_group("toto") or "toto" in nm:
+		return 0.56
+	if "lion" in nm:
+		return 1.02
+	return 0.84
+
+## Returns a unique, naturally-spaced staggered formation position behind/flanking the active Lead
+## so all non-lead party members stand their own ground instead of piling onto one point.
+func party_formation_slot(follower: Node3D, lead: Node3D) -> Vector3:
+	if lead == null or not is_instance_valid(lead):
+		return follower.global_position if follower else Vector3.ZERO
+	var vis := lead.get_node_or_null("Visual") as Node3D
+	var fwd := (-vis.global_transform.basis.z) if vis else (-lead.global_transform.basis.z)
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.05 else Vector3.BACK
+	var right := Vector3(-fwd.z, 0.0, fwd.x)
+
+	var nm := follower.name.to_lower() if follower else ""
+	var back := 2.35
+	var side := 0.0
+	if follower and (follower.is_in_group("toto") or "toto" in nm):
+		back = 1.50
+		side = 1.35
+	elif follower and (follower.is_in_group("player") or "dorothy" in nm):
+		back = 2.25
+		side = -1.65
+	elif "scarecrow" in nm:
+		back = 2.40
+		side = 1.75
+	elif "tin" in nm:
+		back = 3.95
+		side = -1.85
+	elif "lion" in nm:
+		back = 4.15
+		side = 2.05
+	return lead.global_position - fwd * back + right * side
+
+func _is_party_body_active(n: Node3D) -> bool:
+	if n == null or not is_instance_valid(n) or not n.visible:
+		return false
+	if "parked" in n and bool(n.get("parked")):
+		return false
+	if "bound_on_pole" in n and bool(n.get("bound_on_pole")):
+		return false
+	if "rusted" in n and bool(n.get("rusted")):
+		return false
+	if "hiding" in n and bool(n.get("hiding")):
+		return false
+	return true
+
+## Universal character-to-character personal-space separation solver for all 5 main playable
+## characters (Dorothy, Scarecrow, Tin Man, Lion, Toto). Keeps every character standing their own
+## ground with healthy natural space, never clipping inside one another.
+func apply_party_separation(body: CharacterBody3D, delta: float, is_lead: bool = false) -> void:
+	if body == null or not is_instance_valid(body) or not _is_party_body_active(body):
+		return
+	var party := get_node_or_null("/root/Party")
+	if party and party.has_method("is_dialogue_active") and bool(party.call("is_dialogue_active")):
+		return
+	var tree := body.get_tree()
+	if tree == null:
+		return
+
+	var peers: Array[Node3D] = []
+	for grp in ["party", "toto", "player"]:
+		for n in tree.get_nodes_in_group(grp):
+			if n is Node3D and n != body and not peers.has(n) and _is_party_body_active(n as Node3D):
+				peers.append(n as Node3D)
+	if peers.is_empty():
+		return
+
+	var r_self := party_personal_radius(body)
+	var pos := body.global_position
+	var push_vel := Vector3.ZERO
+	var hard_nudge := Vector3.ZERO
+
+	for other in peers:
+		var op := other.global_position
+		if absf(pos.y - op.y) > 2.2:
+			continue
+		var diff := Vector3(pos.x - op.x, 0.0, pos.z - op.z)
+		var dist := diff.length()
+		var min_d := r_self + party_personal_radius(other)
+		if dist >= min_d:
+			continue
+		var away: Vector3
+		if dist > 0.02:
+			away = diff / dist
+		else:
+			var ang := float(absi(body.get_instance_id() - other.get_instance_id()) % 360) * PI / 180.0
+			away = Vector3(cos(ang), 0.0, sin(ang))
+		var overlap := min_d - dist
+		if not is_lead:
+			var push_mag := clampf(overlap * 4.4, 0.9, 4.8)
+			push_vel += away * push_mag
+			if dist < min_d * 0.76:
+				hard_nudge += away * minf(overlap * 0.42, 0.14)
+		else:
+			# Lead keeps responsive player control; only depenetrate extreme same-pixel overlap
+			if dist < min_d * 0.45:
+				hard_nudge += away * minf(overlap * 0.25, 0.08)
+
+	if push_vel.length() > 0.05:
+		var max_push := 4.8
+		if push_vel.length() > max_push:
+			push_vel = push_vel.normalized() * max_push
+		body.velocity.x += push_vel.x * clampf(delta * 10.0, 0.25, 1.0)
+		body.velocity.z += push_vel.z * clampf(delta * 10.0, 0.25, 1.0)
+
+	if hard_nudge.length() > 0.005:
+		var space := body.get_world_3d().direct_space_state if body.get_world_3d() else null
+		var blocked := false
+		if space:
+			var dir := hard_nudge.normalized()
+			var origin := body.global_position + Vector3(0.0, 0.55, 0.0)
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, origin + dir * (hard_nudge.length() + 0.45), 1, [body.get_rid()]))
+			if not hit.is_empty():
+				blocked = true
+		if not blocked:
+			body.global_position += hard_nudge
