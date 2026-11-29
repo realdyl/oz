@@ -45,7 +45,14 @@ var _counsel_done: bool = false
 var _pine_felled: bool = false
 var _pine_pivot: Node3D = null
 var _pine_bridge_body: StaticBody3D = null
+var _chasm1_barrier: StaticBody3D = null
 var _chasm2_barrier: StaticBody3D = null
+var _leap_cutscene_active: bool = false
+var _leap_cam: Camera3D = null
+var _leap_prev_cam: Camera3D = null
+var _leap_t: float = 0.0
+var _leap_dir_south: bool = true
+var _leap_actors: Array[Dictionary] = []
 var _kalidahs: Array[CharacterBody3D] = []
 var _kalidah_kills: int = 0
 var _going: bool = false
@@ -98,6 +105,9 @@ func _lead() -> CharacterBody3D:
 func _process(delta: float) -> void:
 	if player == null or _going:
 		return
+	if _leap_cutscene_active:
+		_tick_leap_cutscene(delta)
+		return
 	_tick_kalidahs(delta)
 	_update_compass()
 	var actor := _lead()
@@ -111,7 +121,7 @@ func _process(delta: float) -> void:
 			if m is CharacterBody3D and is_instance_valid(m):
 				var mb := m as CharacterBody3D
 				if mb.global_position.y < -1.8:
-					mb.global_position = Vector3(0.0, 0.25, -10.5 if mb.global_position.z < 12.0 else 40.5)
+					mb.global_position = Vector3(0.0, 0.25, -34.0 if mb.global_position.z < -25.0 else (-14.5 if mb.global_position.z < 12.0 else 48.5))
 					mb.velocity = Vector3.ZERO
 
 	# Advance past Chasm 1 automatically if player crosses south of z = -13.5
@@ -121,15 +131,19 @@ func _process(delta: float) -> void:
 			p_cam.call("exit_dialogue_shot")
 		_set_beat(Beat.KALIDAH_AMBUSH)
 
-	var near_brink := actor.global_position.distance_to(CHASM1_BRINK) < 5.0 or (beat == Beat.CHASM_COUNSEL and _counsel_idx > 0 and not _counsel_done)
+	var near_brink_north := Vector2(actor.global_position.x - CHASM1_BRINK.x, actor.global_position.z - CHASM1_BRINK.z).length() < 6.2 and actor.global_position.z < -26.0
+	var near_brink_south := Vector2(actor.global_position.x - CHASM1_LAND.x, actor.global_position.z - CHASM1_LAND.z).length() < 5.5 and actor.global_position.z > -24.0
+	var near_brink := near_brink_north or (beat == Beat.CHASM_COUNSEL and _counsel_idx > 0 and not _counsel_done)
 	var near_pine := not _pine_felled and actor.global_position.distance_to(PINE_POS) < 4.5
 	var near_gate := actor.global_position.distance_to(POPPY_GATE) < 4.8
 
 	if Input.is_action_just_pressed("interact"):
 		if beat == Beat.CHASM_COUNSEL and near_brink and not _counsel_done:
 			_advance_counsel()
-		elif beat in [Beat.CHASM_COUNSEL, Beat.LEAP_CHASM] and near_brink:
-			_perform_lion_chasm_leap()
+		elif near_brink_north:
+			_perform_lion_chasm_leap(true)
+		elif near_brink_south:
+			_perform_lion_chasm_leap(false)
 		elif near_pine and not _pine_felled:
 			_fell_pine_bridge()
 		elif near_gate and (beat == Beat.ROAD_TO_POPPIES or _pine_felled):
@@ -141,11 +155,13 @@ func _process(delta: float) -> void:
 
 	if hud:
 		if beat == Beat.CHASM_COUNSEL and near_brink and not _counsel_done:
-			hud.set_prompt("E  —  Hold council at the Great Chasm (%d/%d)" % [_counsel_idx + 1, COUNSEL_LINES.size()])
-		elif beat in [Beat.CHASM_COUNSEL, Beat.LEAP_CHASM] and near_brink:
-			hud.set_prompt("E  —  Lion's Courage Leap across the First Chasm!")
+			hud.set_prompt("E  —  Hold council at the Rocky Abyss (%d/%d)" % [_counsel_idx + 1, COUNSEL_LINES.size()])
+		elif near_brink_north:
+			hud.set_prompt("E  —  Full-Party Sprint-Leap across the Rocky Abyss!")
+		elif near_brink_south:
+			hud.set_prompt("E  —  Leap back north across the Rocky Abyss")
 		elif near_pine and not _pine_felled:
-			hud.set_prompt("E / Tin Man [F]  —  Chop the Towering Pine across the Second Chasm!")
+			hud.set_prompt("E / Tin Man [F]  —  Chop the Towering Pine across the River Gorge!")
 		elif near_gate:
 			hud.set_prompt("E  —  Enter the Deadly Poppy Field (Ch. VIII)")
 
@@ -179,33 +195,216 @@ func _advance_counsel() -> void:
 			p_cam.call("exit_dialogue_shot")
 		_set_beat(Beat.LEAP_CHASM)
 
-func _perform_lion_chasm_leap() -> void:
+func _collect_all_leap_members() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for cand in [player, lion, scarecrow, tinman]:
+		if cand and is_instance_valid(cand) and not out.has(cand):
+			out.append(cand)
+	for t in get_tree().get_nodes_in_group("toto"):
+		if t is Node3D and is_instance_valid(t) and not out.has(t):
+			out.append(t as Node3D)
+	return out
+
+func _set_chasm1_barrier_enabled(enabled: bool) -> void:
+	if _chasm1_barrier:
+		for c in _chasm1_barrier.get_children():
+			if c is CollisionShape3D:
+				(c as CollisionShape3D).set_deferred("disabled", not enabled)
+
+## Spyro: Year of the Dragon-style Dynamic 360° Action Cutscene!
+## Sweeping cinematic camera orbits across the jagged Rocky Abyss as Dorothy, Lion, Scarecrow,
+## Tin Man, and Toto sprint-charge the cliff edge and launch in a staggered parabolic leap across!
+func _perform_lion_chasm_leap(going_south: bool = true) -> void:
+	if _leap_cutscene_active:
+		return
 	var p_cam := get_node_or_null("/root/Party")
 	if p_cam and p_cam.has_method("exit_dialogue_shot"):
 		p_cam.call("exit_dialogue_shot")
+
+	var members := _collect_all_leap_members()
+	var launch_base := CHASM1_BRINK if going_south else CHASM1_LAND
+	var land_base := CHASM1_LAND if going_south else CHASM1_BRINK
+	var dir_z := 1.0 if going_south else -1.0
+	var face_yaw := PI if going_south else 0.0
+
+	var land_offsets := [
+		Vector3(0.0, 0.0, 0.4 * dir_z),
+		Vector3(1.9, 0.0, -1.2 * dir_z),
+		Vector3(-1.9, 0.0, -1.2 * dir_z),
+		Vector3(-1.7, 0.0, -3.0 * dir_z),
+		Vector3(1.35, 0.0, 0.0),
+	]
+
+	if DisplayServer.get_name() in ["headless", "Dummy"]:
+		for i in range(members.size()):
+			var off: Vector3 = land_offsets[mini(i, land_offsets.size() - 1)]
+			members[i].global_position = land_base + off
+		if going_south and beat in [Beat.CHASM_COUNSEL, Beat.LEAP_CHASM]:
+			_set_beat(Beat.KALIDAH_AMBUSH)
+		return
+
+	_leap_cutscene_active = true
+	_leap_t = 0.0
+	_leap_dir_south = going_south
+	_leap_actors.clear()
+	_set_chasm1_barrier_enabled(false)
+
 	var fx := get_node_or_null("/root/CombatFx")
 	if fx and fx.has_method("roar_shockwave") and lion:
-		fx.call("roar_shockwave", self, lion.global_position, 4.8)
+		fx.call("roar_shockwave", self, launch_base + Vector3(0.0, 0.5, 0.0), 4.6)
 	var dui := get_node_or_null("/root/DialogueUI")
-	if dui and dui.has_method("say_line"):
-		dui.say_line("Lion: \"Hold tight, everyone — ROOOAR! Over we go!\"", true)
-	var party_n := get_node_or_null("/root/Party")
-	var idx := 0
-	if party_n and party_n.has_method("each_member"):
-		for m in party_n.call("each_member"):
-			if m is CharacterBody3D and is_instance_valid(m):
-				var mb := m as CharacterBody3D
-				var dest := CHASM1_LAND + Vector3(float(idx % 3 - 1) * 1.4, 0.0, float(idx / 3) * -1.4)
-				idx += 1
-				if DisplayServer.get_name() in ["headless", "Dummy"]:
-					mb.global_position = dest
-				else:
-					var start_p := mb.global_position
-					var mid_p := (start_p + dest) * 0.5 + Vector3(0, 4.2, 0)
-					var tw := create_tween()
-					tw.tween_property(mb, "global_position", mid_p, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-					tw.tween_property(mb, "global_position", dest, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_set_beat(Beat.KALIDAH_AMBUSH)
+	if dui:
+		if dui.has_method("say"):
+			dui.call("say", "Dorothy", "On three, everyone — sprint and LEAP together!", true, 2.1)
+		if dui.has_method("set_cinema_letterbox"):
+			dui.call("set_cinema_letterbox", true)
+
+	var lane_xs: Array[float] = [-1.4, 1.4, -0.5, 0.7, 1.95]
+	for i in range(members.size()):
+		var m := members[i]
+		var lane_x: float = lane_xs[mini(i, lane_xs.size() - 1)]
+		var run_start := launch_base + Vector3(lane_x, 0.0, -3.2 * dir_z)
+		var takeoff := launch_base + Vector3(lane_x * 0.85, 0.0, 0.4 * dir_z)
+		var land_off: Vector3 = land_offsets[mini(i, land_offsets.size() - 1)]
+		var dest: Vector3 = land_base + land_off
+		m.global_position = run_start
+		if m is CharacterBody3D:
+			(m as CharacterBody3D).velocity = Vector3.ZERO
+		var vis := m.get_node_or_null("Visual") as Node3D
+		if vis:
+			vis.rotation.y = face_yaw
+		_leap_actors.append({
+			"node": m,
+			"vis": vis,
+			"run_start": run_start,
+			"takeoff": takeoff,
+			"dest": dest,
+			"delay": float(i) * 0.17,
+			"peak_h": 4.4 + float(i % 2) * 0.75,
+			"took_off": false,
+			"landed": false,
+			"face_yaw": face_yaw,
+		})
+
+	var vp := get_viewport()
+	_leap_prev_cam = vp.get_camera_3d() if vp else null
+	_leap_cam = Camera3D.new()
+	_leap_cam.name = "ChasmLeapActionCam"
+	_leap_cam.fov = 48.0
+	_leap_cam.near = 0.08
+	_leap_cam.far = 420.0
+	add_child(_leap_cam)
+	_leap_cam.global_position = Vector3(-9.5, 4.2, launch_base.z - 4.5 * dir_z)
+	_leap_cam.look_at(launch_base + Vector3(0.0, 1.4, 2.0 * dir_z), Vector3.UP)
+	_leap_cam.current = true
+
+func _tick_leap_cutscene(delta: float) -> void:
+	_leap_t += delta
+	var run_dur := 0.28
+	var air_dur := 0.82
+	var fx := get_node_or_null("/root/CombatFx")
+	var focus_sum := Vector3.ZERO
+	var focus_cnt := 0
+	var all_landed := true
+
+	for entry in _leap_actors:
+		var m := entry["node"] as Node3D
+		if m == null or not is_instance_valid(m):
+			continue
+		var vis := entry["vis"] as Node3D
+		var local_t := _leap_t - float(entry["delay"])
+		var run_start: Vector3 = entry["run_start"]
+		var takeoff: Vector3 = entry["takeoff"]
+		var dest: Vector3 = entry["dest"]
+		var peak_h: float = float(entry["peak_h"])
+		var face_yaw: float = float(entry["face_yaw"])
+
+		if local_t < 0.0:
+			all_landed = false
+			m.global_position = run_start
+		elif local_t < run_dur:
+			# Energetic sprint-charge approach toward the chasm rim!
+			all_landed = false
+			var u := clampf(local_t / run_dur, 0.0, 1.0)
+			m.global_position = run_start.lerp(takeoff, u)
+			if vis:
+				vis.rotation.y = face_yaw
+				vis.rotation.x = -0.18
+			var body_n := m.get_node_or_null("Visual/Body")
+			if body_n and body_n.has_method("set_locomotion"):
+				body_n.call("set_locomotion", 9.5, delta)
+		elif local_t < run_dur + air_dur:
+			all_landed = false
+			if not bool(entry["took_off"]):
+				entry["took_off"] = true
+				if fx:
+					if fx.has_method("ring"):
+						fx.call("ring", self, takeoff + Vector3(0.0, 0.15, 0.0), Color(0.98, 0.88, 0.48), 2.1, 0.36)
+					if fx.has_method("blink_afterimage"):
+						var jump_dir := (dest - takeoff).normalized()
+						fx.call("blink_afterimage", m, takeoff, jump_dir, face_yaw)
+			var u := clampf((local_t - run_dur) / air_dur, 0.0, 1.0)
+			var horiz := takeoff.lerp(dest, u)
+			var arc_y := 4.0 * peak_h * u * (1.0 - u)
+			m.global_position = Vector3(horiz.x, lerpf(takeoff.y, dest.y, u) + arc_y, horiz.z)
+			if vis:
+				vis.rotation.y = face_yaw
+				vis.rotation.x = lerpf(-0.34, 0.24, u)
+			var body_n := m.get_node_or_null("Visual/Body")
+			if body_n and body_n.has_method("set_locomotion"):
+				body_n.call("set_locomotion", 11.0, delta)
+		else:
+			if not bool(entry["landed"]):
+				entry["landed"] = true
+				m.global_position = dest
+				if vis:
+					vis.rotation.y = face_yaw
+					vis.rotation.x = 0.0
+				if fx and fx.has_method("ring"):
+					fx.call("ring", self, dest + Vector3(0.0, 0.12, 0.0), Color(0.96, 0.84, 0.42), 2.2, 0.38)
+				var body_n := m.get_node_or_null("Visual/Body")
+				if body_n and body_n.has_method("set_locomotion"):
+					body_n.call("set_locomotion", 0.0, delta)
+		focus_sum += m.global_position
+		focus_cnt += 1
+
+	# Spyro-style dynamic 360° sweeping orbit camera tracking the soaring party across the gorge!
+	if _leap_cam and is_instance_valid(_leap_cam) and focus_cnt > 0:
+		var center := focus_sum / float(focus_cnt)
+		var total_est := run_dur + air_dur + float(maxi(_leap_actors.size() - 1, 0)) * 0.17 + 0.45
+		var cam_u := clampf(_leap_t / total_est, 0.0, 1.0)
+		var orbit_ang := lerpf(-2.15, 0.85, cam_u) if _leap_dir_south else lerpf(1.0, -2.0, cam_u)
+		var orbit_rad := lerpf(12.2, 8.8, sin(cam_u * PI))
+		var cam_y := lerpf(4.6, 3.2, cam_u) + sin(cam_u * PI) * 2.1
+		var target_cam := Vector3(
+			center.x + cos(orbit_ang) * orbit_rad,
+			cam_y,
+			center.z + sin(orbit_ang) * orbit_rad
+		)
+		_leap_cam.global_position = _leap_cam.global_position.lerp(target_cam, clampf(delta * 5.2, 0.0, 1.0))
+		_leap_cam.look_at(center + Vector3(0.0, 1.15, 0.0), Vector3.UP)
+
+	var finish_t := run_dur + air_dur + float(maxi(_leap_actors.size() - 1, 0)) * 0.17 + 0.50
+	if all_landed and _leap_t >= finish_t:
+		_end_leap_cutscene()
+
+func _end_leap_cutscene() -> void:
+	_leap_cutscene_active = false
+	_set_chasm1_barrier_enabled(true)
+	if _leap_prev_cam and is_instance_valid(_leap_prev_cam):
+		_leap_prev_cam.current = true
+	_leap_prev_cam = null
+	if _leap_cam and is_instance_valid(_leap_cam):
+		_leap_cam.queue_free()
+	_leap_cam = null
+	var dui := get_node_or_null("/root/DialogueUI")
+	if dui and dui.has_method("set_cinema_letterbox"):
+		dui.call("set_cinema_letterbox", false)
+	var party_f := get_node_or_null("/root/Party")
+	if party_f and party_f.has_method("face_all_forward"):
+		party_f.call("face_all_forward", PI if _leap_dir_south else 0.0)
+	if _leap_dir_south and beat in [Beat.CHASM_COUNSEL, Beat.LEAP_CHASM]:
+		_set_beat(Beat.KALIDAH_AMBUSH)
 
 func _fell_pine_bridge() -> void:
 	if _pine_felled:
@@ -249,7 +448,7 @@ func _set_beat(next: Beat) -> void:
 		Beat.CHASM_COUNSEL:
 			hud.set_objective("Follow the Yellow Brick Road south through the dark forest to the First Great Chasm (E).")
 		Beat.LEAP_CHASM:
-			hud.set_objective("Press E at the chasm brink for the Lion's Courage Leap (or cross the west root arch).")
+			hud.set_objective("Press E at the Rocky Abyss brink for the full-party Sprint-Leap across!")
 		Beat.KALIDAH_AMBUSH:
 			if _kalidah_kills >= _kalidahs.size():
 				_set_beat(Beat.FELL_PINE)
@@ -280,7 +479,92 @@ func _build_world() -> void:
 	_add_box(Vector3(0, -0.25, 8.0), Vector3(112, 0.5, 54.0), Color(0.18, 0.26, 0.16), "KalidahRidge")
 	_add_box(Vector3(0, -0.25, 78.0), Vector3(112, 0.5, 60.0), Color(0.24, 0.42, 0.24), "SouthPlateau")
 
-	# Deep Raging Canyon Rivers & Sheer Rocky Cliff Walls inside Chasm 1 & Chasm 2 (unmistakably impassable!)
+	# =========================================================================
+	# CHASM 1 (z = -25.0): THE JAGGED ROCKY ABYSS (Misty Stone Crag — Sprint-Leap [E]!)
+	# Visually distinct from Chasm 2's River Gorge: deep violet-slate abyss, jagged stone spires,
+	# glowing amber brink beacons, and a full-width impassable cliff barrier!
+	# =========================================================================
+	var abyss_m := StandardMaterial3D.new()
+	abyss_m.albedo_color = Color(0.06, 0.04, 0.09)
+	abyss_m.roughness = 0.96
+	var mist_m := StandardMaterial3D.new()
+	mist_m.albedo_color = Color(0.32, 0.24, 0.44, 0.42)
+	mist_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mist_m.emission_enabled = true
+	mist_m.emission = Color(0.28, 0.18, 0.42)
+	mist_m.emission_energy_multiplier = 0.55
+	var crag_m := StandardMaterial3D.new()
+	crag_m.albedo_color = Color(0.22, 0.18, 0.22)
+	crag_m.roughness = 0.94
+	var cz1 := -25.0
+	var ab_mi := MeshInstance3D.new()
+	var ab_box := BoxMesh.new(); ab_box.size = Vector3(116.0, 0.4, 14.0)
+	ab_mi.mesh = ab_box; ab_mi.material_override = abyss_m
+	ab_mi.position = Vector3(0.0, -5.2, cz1)
+	add_child(ab_mi)
+	for mi_i in range(3):
+		var m_pl := MeshInstance3D.new()
+		var m_bx := BoxMesh.new(); m_bx.size = Vector3(114.0, 0.08, 12.6)
+		m_pl.mesh = m_bx; m_pl.material_override = mist_m
+		m_pl.position = Vector3(0.0, -4.1 + float(mi_i) * 0.85, cz1)
+		add_child(m_pl)
+	for rim_z1 in [cz1 - 6.6, cz1 + 6.6]:
+		var w1 := MeshInstance3D.new()
+		var w1_b := BoxMesh.new(); w1_b.size = Vector3(112.0, 5.4, 0.95)
+		w1.mesh = w1_b; w1.material_override = crag_m
+		w1.position = Vector3(0.0, -2.7, float(rim_z1))
+		add_child(w1)
+	# Jagged stone fangs / crag spires jutting out of the misty abyss floor
+	var spire_rng := RandomNumberGenerator.new()
+	spire_rng.seed = 909
+	for si in range(18):
+		var sx := -28.0 + float(si) * 3.3 + spire_rng.randf_range(-0.8, 0.8)
+		var sz := cz1 + spire_rng.randf_range(-3.6, 3.6)
+		var sh := spire_rng.randf_range(2.6, 4.6)
+		var sp_mi := MeshInstance3D.new()
+		var sp_cyl := CylinderMesh.new()
+		sp_cyl.top_radius = 0.08
+		sp_cyl.bottom_radius = spire_rng.randf_range(0.55, 1.05)
+		sp_cyl.height = sh
+		sp_cyl.radial_segments = 6
+		sp_mi.mesh = sp_cyl; sp_mi.material_override = crag_m
+		sp_mi.position = Vector3(sx, -5.0 + sh * 0.5, sz)
+		sp_mi.rotation_degrees = Vector3(spire_rng.randf_range(-10.0, 10.0), spire_rng.randf_range(0.0, 360.0), spire_rng.randf_range(-10.0, 10.0))
+		add_child(sp_mi)
+	# Amber warning brink stones framing the north & south edges of Chasm 1
+	var amber_m := StandardMaterial3D.new()
+	amber_m.albedo_color = Color(0.98, 0.72, 0.24)
+	amber_m.emission_enabled = true
+	amber_m.emission = Color(0.98, 0.68, 0.20)
+	amber_m.emission_energy_multiplier = 1.6
+	for bx1 in [-3.4, 3.4]:
+		for bz1 in [cz1 - 6.3, cz1 + 6.3]:
+			var post := MeshInstance3D.new()
+			var pc := CylinderMesh.new(); pc.top_radius = 0.16; pc.bottom_radius = 0.24; pc.height = 1.55
+			post.mesh = pc; post.material_override = crag_m
+			post.position = Vector3(float(bx1), 0.78, float(bz1))
+			add_child(post)
+			var orb := MeshInstance3D.new()
+			var os := SphereMesh.new(); os.radius = 0.22; os.height = 0.44
+			orb.mesh = os; orb.material_override = amber_m
+			orb.position = Vector3(float(bx1), 1.68, float(bz1))
+			add_child(orb)
+
+	# Full-width IMPASSABLE Canyon Barrier on Chasm 1 (disabled only during the Spyro 360° Sprint-Leap!)
+	_chasm1_barrier = StaticBody3D.new()
+	_chasm1_barrier.name = "Chasm1ImpassableBarrier"
+	_chasm1_barrier.collision_layer = 1
+	add_child(_chasm1_barrier)
+	_chasm1_barrier.global_position = Vector3(0.0, 3.0, cz1)
+	var b1_col := CollisionShape3D.new()
+	var b1_sh := BoxShape3D.new()
+	b1_sh.size = Vector3(114.0, 8.0, 11.2)
+	b1_col.shape = b1_sh
+	_chasm1_barrier.add_child(b1_col)
+
+	# =========================================================================
+	# CHASM 2 (z = 41.5): THE RAGING TURQUOISE RIVER GORGE (Fell Towering Pine [E / F]!)
+	# =========================================================================
 	var river_m := StandardMaterial3D.new()
 	river_m.albedo_color = Color(0.06, 0.34, 0.44, 0.92)
 	river_m.roughness = 0.08
@@ -297,34 +581,30 @@ func _build_world() -> void:
 	var cliff_m := StandardMaterial3D.new()
 	cliff_m.albedo_color = Color(0.18, 0.16, 0.17)
 	cliff_m.roughness = 0.95
-	for chasm_z in [-25.0, 41.5]:
-		var cz := float(chasm_z)
-		# Deep canyon water surface + foaming rapids streaks
-		var r_mi := MeshInstance3D.new()
-		var r_box := BoxMesh.new(); r_box.size = Vector3(116.0, 0.35, 13.8)
-		r_mi.mesh = r_box; r_mi.material_override = river_m
-		r_mi.position = Vector3(0.0, -3.6, cz)
-		add_child(r_mi)
-		for fi in range(5):
-			var fm := MeshInstance3D.new()
-			var fb := BoxMesh.new(); fb.size = Vector3(110.0, 0.06, 0.48)
-			fm.mesh = fb; fm.material_override = foam_m
-			fm.position = Vector3(0.0, -3.38, cz - 4.4 + float(fi) * 2.2)
-			add_child(fm)
-		# Sheer rocky canyon walls dropping from road rim down into the rushing river!
-		for rim_z in [cz - 6.6, cz + 6.6]:
-			var w_mi := MeshInstance3D.new()
-			var w_box := BoxMesh.new(); w_box.size = Vector3(112.0, 4.2, 0.9)
-			w_mi.mesh = w_box; w_mi.material_override = cliff_m
-			w_mi.position = Vector3(0.0, -2.1, float(rim_z))
-			add_child(w_mi)
-		# Broken yellow-brick danger brink stones & jagged boulders lining the canyon drop-off!
-		for bx in [-4.5, -2.4, 2.4, 4.5, -8.2, 8.2]:
-			var rock := MeshInstance3D.new()
-			var rs := SphereMesh.new(); rs.radius = 0.62; rs.height = 0.85
-			rock.mesh = rs; rock.material_override = cliff_m
-			rock.position = Vector3(float(bx), 0.12, cz - 6.35)
-			add_child(rock)
+	var cz := 41.5
+	var r_mi := MeshInstance3D.new()
+	var r_box := BoxMesh.new(); r_box.size = Vector3(116.0, 0.35, 13.8)
+	r_mi.mesh = r_box; r_mi.material_override = river_m
+	r_mi.position = Vector3(0.0, -3.6, cz)
+	add_child(r_mi)
+	for fi in range(5):
+		var fm := MeshInstance3D.new()
+		var fb := BoxMesh.new(); fb.size = Vector3(110.0, 0.06, 0.48)
+		fm.mesh = fb; fm.material_override = foam_m
+		fm.position = Vector3(0.0, -3.38, cz - 4.4 + float(fi) * 2.2)
+		add_child(fm)
+	for rim_z in [cz - 6.6, cz + 6.6]:
+		var w_mi := MeshInstance3D.new()
+		var w_box := BoxMesh.new(); w_box.size = Vector3(112.0, 4.2, 0.9)
+		w_mi.mesh = w_box; w_mi.material_override = cliff_m
+		w_mi.position = Vector3(0.0, -2.1, float(rim_z))
+		add_child(w_mi)
+	for bx in [-4.5, -2.4, 2.4, 4.5, -8.2, 8.2]:
+		var rock := MeshInstance3D.new()
+		var rs := SphereMesh.new(); rs.radius = 0.62; rs.height = 0.85
+		rock.mesh = rs; rock.material_override = cliff_m
+		rock.position = Vector3(float(bx), 0.12, cz - 6.35)
+		add_child(rock)
 
 	# Full-width IMPASSABLE Canyon Barrier on Chasm 2 until Tin Man chops down the Towering Pine!
 	_chasm2_barrier = StaticBody3D.new()
@@ -337,9 +617,6 @@ func _build_world() -> void:
 	bar_sh.size = Vector3(114.0, 8.0, 1.2)
 	bar_col.shape = bar_sh
 	_chasm2_barrier.add_child(bar_col)
-
-	# Walkable Gnarled Ancient Root-Arch on far west of Chasm 1 so companions never get stranded!
-	_add_box(Vector3(-9.5, -0.08, -25.0), Vector3(2.8, 0.28, 13.6), Color(0.26, 0.18, 0.12), "AncientRootBridge")
 
 	# Yellow Brick Road broken cleanly at both chasms
 	_add_box(Vector3(0, 0.04, -63.0), Vector3(5.6, 0.08, 62.0), Color(0.94, 0.80, 0.24), "YellowBrickRoad")
