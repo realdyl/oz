@@ -74,6 +74,14 @@ var _dorothy_sleepy_said: bool = false
 var _lion_yawn_said: bool = false
 var _zzz_timer: float = 0.0
 var _loading_lion: bool = false
+var _load_cam: Camera3D = null
+var _load_prev_cam: Camera3D = null
+var _load_t: float = 0.0
+var _load_lion_start: Vector3 = Vector3.ZERO
+var _load_bed_pos: Vector3 = Vector3.ZERO
+var _load_sc_start: Vector3 = Vector3.ZERO
+var _load_tm_start: Vector3 = Vector3.ZERO
+var _load_set_down_fx: bool = false
 var _waking_dorothy: bool = false
 var _waking_lion: bool = false
 var _flesh_switch_done: bool = false
@@ -154,6 +162,7 @@ func _debug_skip_field() -> void:
 			player.call("set_parked", false)
 		player.global_position = SAFE_SOUTH + Vector3(-1.5, 0, 0)
 	if lion:
+		lion.set_physics_process(true)
 		if lion.has_method("set_parked"):
 			lion.call("set_parked", false)
 		lion.global_position = SAFE_SOUTH + Vector3(1.5, 0, 0)
@@ -166,6 +175,9 @@ func _debug_skip_field() -> void:
 
 func _process(delta: float) -> void:
 	if player == null or _going:
+		return
+	if _loading_lion:
+		_tick_load_vignette(delta)
 		return
 	_update_compass()
 	_tick_flesh_sleep(delta)
@@ -399,11 +411,6 @@ func _start_haul() -> void:
 	if hauling or lion_safe or not lion_asleep or not cart_owned:
 		return
 	hauling = true
-	_loading_lion = true
-	if lion and lion.has_method("set_parked"):
-		lion.call("set_parked", false)
-	if lion and lion.has_method("set_sleeping"):
-		lion.call("set_sleeping", true) # stays visibly curled asleep on top of the cart bed!
 	if has_node("LionAsleepLab"):
 		get_node("LionAsleepLab").queue_free()
 	var d := get_node_or_null("/root/DialogueUI")
@@ -411,17 +418,214 @@ func _start_haul() -> void:
 		d.say("Narrator", "Scarecrow and Tin Man hoist the sleeping Lion gently onto the wooden cart bed. The field mice lean into their harnesses — walk SOUTH!", true, 4.0)
 	hud.set_objective("HAULING Lion — walk SOUTH on the YBR until you leave the red field.")
 	hud.set_prompt("Hold SOUTH — the Mice Cart rolls the sleeping Lion to clear air")
-	# Choreographed parabolic lift-and-place onto the cart bed (never clips wheels!)
-	if lion and cart and DisplayServer.get_name() not in ["headless", "Dummy"]:
-		var bed_pos := cart.global_position + Vector3(0.0, 0.72, -0.15)
-		var peak_pos := lion.global_position.lerp(bed_pos, 0.5) + Vector3(0.0, 1.35, 0.0)
-		var tw := create_tween()
-		tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		tw.tween_property(lion, "global_position", peak_pos, 0.35)
-		tw.tween_property(lion, "global_position", bed_pos, 0.35)
-		tw.tween_callback(func(): _loading_lion = false)
-	else:
+
+	if lion == null or cart == null or DisplayServer.get_name() in ["headless", "Dummy"]:
 		_loading_lion = false
+		if lion:
+			if lion.has_method("set_parked"):
+				lion.call("set_parked", false)
+			if lion.has_method("set_sleeping"):
+				lion.call("set_sleeping", true)
+			if cart:
+				lion.global_position = cart.global_position + Vector3(0.0, 0.72, -0.15)
+		return
+
+	# Spyro-style 360° Dynamic Action Vignette: Scarecrow & Tin Man pick up the sleeping Lion
+	# together and gently lay him onto the wooden cart bed (ZERO physics fighting / jagged flinging!)
+	_loading_lion = true
+	_load_t = 0.0
+	_load_set_down_fx = false
+
+	# Freeze physics on Lion, Scarecrow & Tin Man during the vignette so gravity/AI never fights the lift!
+	lion.set_physics_process(false)
+	lion.velocity = Vector3.ZERO
+	if lion.has_method("set_parked"):
+		lion.call("set_parked", false)
+	if lion.has_method("set_sleeping"):
+		lion.call("set_sleeping", true)
+	if scarecrow and is_instance_valid(scarecrow):
+		scarecrow.set_physics_process(false)
+		scarecrow.velocity = Vector3.ZERO
+	if tinman and is_instance_valid(tinman):
+		tinman.set_physics_process(false)
+		tinman.velocity = Vector3.ZERO
+
+	_load_lion_start = Vector3(lion.global_position.x, 0.08, lion.global_position.z)
+	# Pull the wooden cart cleanly alongside the sleeping Lion (2.25m to the east/side)
+	var cart_spot := _load_lion_start + Vector3(2.25, 0.0, 0.0)
+	cart.global_position = cart_spot
+	cart.visible = true
+	_load_bed_pos = cart_spot + Vector3(0.0, 0.72, -0.15)
+
+	_load_sc_start = scarecrow.global_position if (scarecrow and is_instance_valid(scarecrow)) else (_load_lion_start + Vector3(-1.8, 0.0, -1.2))
+	_load_tm_start = tinman.global_position if (tinman and is_instance_valid(tinman)) else (_load_lion_start + Vector3(-1.8, 0.0, 1.2))
+
+	if d and d.has_method("set_cinema_letterbox"):
+		d.call("set_cinema_letterbox", true)
+
+	var vp := get_viewport()
+	_load_prev_cam = vp.get_camera_3d() if vp else null
+	_load_cam = Camera3D.new()
+	_load_cam.name = "LionLoadActionCam"
+	_load_cam.fov = 46.0
+	_load_cam.near = 0.08
+	_load_cam.far = 420.0
+	add_child(_load_cam)
+	var mid_pt := (_load_lion_start + _load_bed_pos) * 0.5
+	_load_cam.global_position = mid_pt + Vector3(-5.2, 2.8, 4.6)
+	_load_cam.look_at(mid_pt + Vector3(0.0, 0.85, 0.0), Vector3.UP)
+	_load_cam.current = true
+
+func _face_actor_to(node: Node3D, target_pos: Vector3) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var vis := node.get_node_or_null("Visual") as Node3D
+	if vis == null:
+		return
+	var to := target_pos - node.global_position
+	to.y = 0.0
+	if to.length() > 0.05:
+		vis.rotation.y = atan2(-to.x, -to.z)
+
+func _tick_load_vignette(delta: float) -> void:
+	_load_t += delta
+	var approach_dur := 0.55
+	var lift_dur := 0.58
+	var carry_dur := 0.70
+	var lower_dur := 0.52
+	var total_dur := approach_dur + lift_dur + carry_dur + lower_dur + 0.25
+
+	var lion_pos := _load_lion_start
+	var sc_grab := _load_lion_start + Vector3(-0.35, 0.0, -0.95)
+	var tm_grab := _load_lion_start + Vector3(-0.35, 0.0, 0.95)
+	var sc_carry_end := _load_bed_pos + Vector3(-0.45, -0.72, -1.05)
+	var tm_carry_end := _load_bed_pos + Vector3(-0.45, -0.72, 1.05)
+	var sc_pitch := 0.0
+	var tm_pitch := 0.0
+	var walk_spd := 0.0
+
+	if _load_t < approach_dur:
+		# Phase 1: Scarecrow (front) & Tin Man (hind) walk up and bend down beside the sleeping Lion
+		var u := clampf(_load_t / approach_dur, 0.0, 1.0)
+		var ease_u := u * u * (3.0 - 2.0 * u)
+		if scarecrow and is_instance_valid(scarecrow):
+			scarecrow.global_position = _load_sc_start.lerp(sc_grab, ease_u)
+			_face_actor_to(scarecrow, _load_lion_start)
+		if tinman and is_instance_valid(tinman):
+			tinman.global_position = _load_tm_start.lerp(tm_grab, ease_u)
+			_face_actor_to(tinman, _load_lion_start)
+		sc_pitch = lerpf(0.0, 0.34, ease_u)
+		tm_pitch = lerpf(0.0, 0.34, ease_u)
+		walk_spd = 4.2 if u < 0.78 else 0.0
+		lion_pos = _load_lion_start
+	elif _load_t < approach_dur + lift_dur:
+		# Phase 2: "Heave-ho!" Both straighten up together, smoothly hoisting the sleeping Lion!
+		var u := clampf((_load_t - approach_dur) / lift_dur, 0.0, 1.0)
+		var ease_u := u * u * (3.0 - 2.0 * u)
+		lion_pos = _load_lion_start + Vector3(0.0, lerpf(0.0, 1.02, ease_u), 0.0)
+		if scarecrow and is_instance_valid(scarecrow):
+			scarecrow.global_position = sc_grab
+			_face_actor_to(scarecrow, lion_pos)
+		if tinman and is_instance_valid(tinman):
+			tinman.global_position = tm_grab
+			_face_actor_to(tinman, lion_pos)
+		sc_pitch = lerpf(0.34, -0.06, ease_u)
+		tm_pitch = lerpf(0.34, -0.06, ease_u)
+		walk_spd = 0.0
+	elif _load_t < approach_dur + lift_dur + carry_dur:
+		# Phase 3: Carry the sleeping Lion smoothly together over to the wooden cart bed!
+		var u := clampf((_load_t - approach_dur - lift_dur) / carry_dur, 0.0, 1.0)
+		var ease_u := u * u * (3.0 - 2.0 * u)
+		var lift_start := _load_lion_start + Vector3(0.0, 1.02, 0.0)
+		var lift_over_bed := _load_bed_pos + Vector3(0.0, 0.36, 0.0)
+		lion_pos = lift_start.lerp(lift_over_bed, ease_u)
+		if scarecrow and is_instance_valid(scarecrow):
+			scarecrow.global_position = sc_grab.lerp(sc_carry_end, ease_u)
+			_face_actor_to(scarecrow, lion_pos)
+		if tinman and is_instance_valid(tinman):
+			tinman.global_position = tm_grab.lerp(tm_carry_end, ease_u)
+			_face_actor_to(tinman, lion_pos)
+		sc_pitch = -0.06
+		tm_pitch = -0.06
+		walk_spd = 3.4
+	else:
+		# Phase 4: Gently lower the sleeping Lion onto the wooden planks and step back!
+		var u := clampf((_load_t - approach_dur - lift_dur - carry_dur) / lower_dur, 0.0, 1.0)
+		var ease_u := u * u * (3.0 - 2.0 * u)
+		var lift_over_bed := _load_bed_pos + Vector3(0.0, 0.36, 0.0)
+		lion_pos = lift_over_bed.lerp(_load_bed_pos, ease_u)
+		if u >= 0.82 and not _load_set_down_fx:
+			_load_set_down_fx = true
+			var fx := get_node_or_null("/root/CombatFx")
+			if fx and fx.has_method("ring"):
+				fx.call("ring", self, _load_bed_pos, Color(0.98, 0.86, 0.45), 1.8, 0.38)
+		var step_back := clampf((u - 0.55) / 0.45, 0.0, 1.0)
+		if scarecrow and is_instance_valid(scarecrow):
+			scarecrow.global_position = sc_carry_end.lerp(sc_carry_end + Vector3(-1.2, 0.0, -0.5), step_back)
+			_face_actor_to(scarecrow, _load_bed_pos)
+		if tinman and is_instance_valid(tinman):
+			tinman.global_position = tm_carry_end.lerp(tm_carry_end + Vector3(-1.2, 0.0, 0.5), step_back)
+			_face_actor_to(tinman, _load_bed_pos)
+		sc_pitch = lerpf(0.22, 0.0, step_back)
+		tm_pitch = lerpf(0.22, 0.0, step_back)
+		walk_spd = 2.6 if step_back > 0.05 and step_back < 0.95 else 0.0
+
+	if lion and is_instance_valid(lion):
+		lion.global_position = lion_pos
+		if lion.has_method("set_sleeping"):
+			lion.call("set_sleeping", true)
+
+	for helper in [[scarecrow, sc_pitch], [tinman, tm_pitch]]:
+		var h_node := helper[0] as Node3D
+		if h_node and is_instance_valid(h_node):
+			var hvis := h_node.get_node_or_null("Visual") as Node3D
+			if hvis:
+				hvis.rotation.x = float(helper[1])
+			var hbody := h_node.get_node_or_null("Visual/Body")
+			if hbody and hbody.has_method("set_locomotion"):
+				hbody.call("set_locomotion", walk_spd, delta)
+
+	# Sweeping 360° Spyro-style dynamic orbit camera showcasing Scarecrow & Tin Man lifting the Lion!
+	if _load_cam and is_instance_valid(_load_cam):
+		var cam_u := clampf(_load_t / total_dur, 0.0, 1.0)
+		var center := (_load_lion_start + _load_bed_pos) * 0.5
+		var orbit_ang := lerpf(2.35, -0.75, cam_u)
+		var orbit_rad := lerpf(6.8, 5.4, sin(cam_u * PI))
+		var cam_y := lerpf(2.75, 2.35, cam_u) + sin(cam_u * PI) * 0.85
+		var target_cam := Vector3(
+			center.x + cos(orbit_ang) * orbit_rad,
+			cam_y,
+			center.z + sin(orbit_ang) * orbit_rad
+		)
+		_load_cam.global_position = _load_cam.global_position.lerp(target_cam, clampf(delta * 5.2, 0.0, 1.0))
+		var look_pt := lion_pos + Vector3(0.0, 0.55, 0.0)
+		if _load_cam.global_position.distance_to(look_pt) > 0.15:
+			_load_cam.look_at(look_pt, Vector3.UP)
+
+	if _load_t >= total_dur:
+		_end_load_vignette()
+
+func _end_load_vignette() -> void:
+	_loading_lion = false
+	for h_node in [scarecrow, tinman]:
+		if h_node and is_instance_valid(h_node):
+			var hvis := (h_node as Node3D).get_node_or_null("Visual") as Node3D
+			if hvis:
+				hvis.rotation.x = 0.0
+			h_node.set_physics_process(true)
+	# Keep Lion physics paused while peacefully asleep on the rolling cart bed (re-enabled in _finish_haul!)
+	if lion and is_instance_valid(lion) and cart:
+		lion.global_position = cart.global_position + Vector3(0.0, 0.72, -0.15)
+		lion.velocity = Vector3.ZERO
+	if _load_prev_cam and is_instance_valid(_load_prev_cam):
+		_load_prev_cam.current = true
+	_load_prev_cam = null
+	if _load_cam and is_instance_valid(_load_cam):
+		_load_cam.queue_free()
+	_load_cam = null
+	var d := get_node_or_null("/root/DialogueUI")
+	if d and d.has_method("set_cinema_letterbox"):
+		d.call("set_cinema_letterbox", false)
 
 func _tick_haul(delta: float) -> void:
 	var actor := _lead()
@@ -472,6 +676,7 @@ func _finish_haul() -> void:
 	var lion_safe_pos := SAFE_SOUTH + Vector3(2.0, 0, 0)
 	var cart_park_pos := SAFE_SOUTH + Vector3(4.8, 0, 0)
 	if lion:
+		lion.set_physics_process(true)
 		if lion.has_method("set_sleeping"):
 			lion.call("set_sleeping", false)
 		if DisplayServer.get_name() in ["headless", "Dummy"]:
