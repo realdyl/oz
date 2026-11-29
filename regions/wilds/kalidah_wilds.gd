@@ -251,7 +251,7 @@ func _perform_lion_chasm_leap(going_south: bool = true) -> void:
 
 	var fx := get_node_or_null("/root/CombatFx")
 	if fx and fx.has_method("roar_shockwave") and lion:
-		fx.call("roar_shockwave", self, launch_base + Vector3(0.0, 0.5, 0.0), 4.6)
+		fx.call("roar_shockwave", self, launch_base + Vector3(0.0, 0.5, 0.0), Vector3(0.0, 0.0, dir_z), 4.6)
 	var dui := get_node_or_null("/root/DialogueUI")
 	if dui:
 		if dui.has_method("say"):
@@ -382,7 +382,9 @@ func _tick_leap_cutscene(delta: float) -> void:
 			center.z + sin(orbit_ang) * orbit_rad
 		)
 		_leap_cam.global_position = _leap_cam.global_position.lerp(target_cam, clampf(delta * 5.2, 0.0, 1.0))
-		_leap_cam.look_at(center + Vector3(0.0, 1.15, 0.0), Vector3.UP)
+		var look_pt := center + Vector3(0.0, 1.15, 0.0)
+		if _leap_cam.global_position.distance_to(look_pt) > 0.15:
+			_leap_cam.look_at(look_pt, Vector3.UP)
 
 	var finish_t := run_dur + air_dur + float(maxi(_leap_actors.size() - 1, 0)) * 0.17 + 0.50
 	if all_landed and _leap_t >= finish_t:
