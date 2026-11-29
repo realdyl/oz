@@ -70,6 +70,9 @@ func _face_node_toward(node: Node3D, target_pos: Vector3) -> void:
 	var vis := node.get_node_or_null("Visual") as Node3D
 	if vis:
 		vis.rotation.y = yaw
+	else:
+		# For NPCs whose meshes sit directly on the root node (Aunt Em, Uncle Henry, Glinda, China Princess)
+		node.rotation.y = yaw
 	if "_yaw" in node:
 		node.set("_yaw", yaw)
 
@@ -93,6 +96,14 @@ func _collect_stageable_party() -> Array[Node3D]:
 		if "hiding" in m and bool(m.get("hiding")):
 			continue
 		out.append(m)
+	# Kansas fallback: kansas_controller.gd doesn't register with Party._members, so include player & Toto!
+	if out.is_empty() and get_tree():
+		var pl := get_tree().get_first_node_in_group("player") as Node3D
+		if pl and is_instance_valid(pl) and pl.visible:
+			out.append(pl)
+		for t in get_tree().get_nodes_in_group("toto"):
+			if t is Node3D and is_instance_valid(t) and (t as Node3D).visible and not out.has(t):
+				out.append(t as Node3D)
 	return out
 
 ## Stages ALL active playable characters into a clean, well-spaced semicircular arc

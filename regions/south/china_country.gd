@@ -115,8 +115,13 @@ func _process(delta: float) -> void:
 			p_cam.call("exit_dialogue_shot")
 		_set_beat(Beat.SPIDER_GLADE)
 
-	var near_princess := china_princess != null and (actor.global_position.distance_to(PRINCESS_POS) < 4.8 or (_princess_idx > 0 and not _princess_done))
+	var near_princess := china_princess != null and (actor.global_position.distance_to(PRINCESS_POS) < 5.2 or (_princess_idx > 0 and not _princess_done))
 	var near_gate := actor.global_position.distance_to(GLINDA_GATE) < 4.8
+
+	# Seamless auto-trigger China Princess dialogue on approach!
+	if near_princess and _princess_idx == 0 and not _princess_done and DisplayServer.get_name() not in ["headless", "Dummy"]:
+		_advance_princess()
+		return
 
 	if Input.is_action_just_pressed("interact"):
 		if near_princess and not _princess_done:
@@ -274,10 +279,7 @@ func _add_porcelain_plaza() -> void:
 	pcol.position = Vector3(0, 0.0, 0)
 	plaza.add_child(pcol)
 
-	var glaze_white := StandardMaterial3D.new()
-	glaze_white.albedo_color = Color(0.97, 0.97, 0.99)
-	glaze_white.roughness = 0.07
-	glaze_white.metallic = 0.12
+	var glaze_white := WorldKit.make_pbr_mat("china_porcelain_glaze.jpg", Color(0.98, 0.98, 1.0), 0.08, 0.14, 0.22)
 	var cobalt := StandardMaterial3D.new()
 	cobalt.albedo_color = Color(0.14, 0.32, 0.76)
 	cobalt.roughness = 0.10

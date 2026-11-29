@@ -103,8 +103,12 @@ func _process(delta: float) -> void:
 		_set_beat(Beat.MEET_GLINDA)
 	# Pad is live from REVEAL onward (don't require a second Glinda click).
 	var pad_live: bool = beat == Beat.REVEAL or beat == Beat.CHOICE or beat == Beat.HEELS
-	_near_glinda = beat == Beat.MEET_GLINDA and (actor.global_position.distance_to(GLINDA_POS) < 4.8 or _glinda_line > 0)
+	_near_glinda = beat == Beat.MEET_GLINDA and (actor.global_position.distance_to(GLINDA_POS) < 5.5 or _glinda_line > 0)
 	_near_home = pad_live and actor.global_position.distance_to(ROAD_HOME_PAD) < 5.5
+	# Seamless auto-trigger Glinda's dialogue upon approaching her pavilion (consistent with Munchkinland Locasta!)
+	if beat == Beat.MEET_GLINDA and _near_glinda and _glinda_line == 0 and DisplayServer.get_name() not in ["headless", "Dummy"]:
+		_advance_glinda()
+		return
 	# Auto-open CHOICE when player reaches the pad during REVEAL.
 	if beat == Beat.REVEAL and _near_home:
 		_set_beat(Beat.CHOICE)

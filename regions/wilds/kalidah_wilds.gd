@@ -167,6 +167,15 @@ func _process(delta: float) -> void:
 	var in_chasm2_counsel := _chasm2_counsel_idx > 0 and not _chasm2_counsel_done
 	var near_gate := actor.global_position.distance_to(POPPY_GATE) < 4.8
 
+	# Seamless auto-trigger counsel on approach (consistent with Munchkinland Locasta!)
+	if DisplayServer.get_name() not in ["headless", "Dummy"]:
+		if beat == Beat.CHASM_COUNSEL and near_brink_north and _counsel_idx == 0 and not _counsel_done:
+			_advance_counsel()
+			return
+		elif not _pine_felled and near_chasm2_north and _chasm2_counsel_idx == 0 and not _chasm2_counsel_done:
+			_advance_chasm2_counsel()
+			return
+
 	if Input.is_action_just_pressed("interact"):
 		if beat == Beat.CHASM_COUNSEL and near_brink and not _counsel_done:
 			_advance_counsel()
@@ -912,9 +921,7 @@ func _build_world() -> void:
 	t_cyl.bottom_radius = 0.72
 	t_cyl.height = 15.2
 	trunk_mi.mesh = t_cyl
-	var bark_m := StandardMaterial3D.new()
-	bark_m.albedo_color = Color(0.30, 0.19, 0.12)
-	bark_m.roughness = 0.90
+	var bark_m := WorldKit.make_pbr_mat("forest_pine_bark.jpg", Color(0.86, 0.78, 0.72), 0.90, 0.0, 0.45)
 	trunk_mi.material_override = bark_m
 	trunk_mi.position = Vector3(0, 7.6, 0)
 	_pine_pivot.add_child(trunk_mi)

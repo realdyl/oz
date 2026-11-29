@@ -761,6 +761,10 @@ func _talk_uncle() -> void:
 		_dlg("Uncle Henry", line)
 
 func _update_prompts() -> void:
+	# Seamless auto-trigger Aunt Em dialogue when approaching her on the porch during NEED_AUNT!
+	if phase == Phase.NEED_AUNT and _near_aunt and not aunt_talked and _aunt_line == 0 and DisplayServer.get_name() not in ["headless", "Dummy"]:
+		_talk_aunt()
+		return
 	if _inside_building and _active_build_door:
 		hud.set_prompt("E  —  Exit %s" % str(_active_build_door.get_meta("title")))
 	elif phase == Phase.STORM_RUN and _near_door:

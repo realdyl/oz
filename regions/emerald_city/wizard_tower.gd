@@ -110,6 +110,10 @@ func _process(delta: float) -> void:
 	)
 	_near_curtain = beat == Beat.CURTAIN and curtain \
 		and actor.global_position.distance_to(curtain.global_position) < 4.0
+	# Seamless auto-trigger Oz Projection audience upon approaching the Emerald Throne!
+	if beat == Beat.AUDIENCE and _near_throne and _audience_line == 0 and DisplayServer.get_name() not in ["headless", "Dummy"]:
+		_advance_audience()
+		return
 	if Input.is_action_just_pressed("interact"):
 		if _near_gate and beat == Beat.GATES:
 			_open_gate_doors()

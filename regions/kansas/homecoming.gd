@@ -137,7 +137,11 @@ func _process(delta: float) -> void:
 		if _epilogue_t >= 3.2 and not _ended:
 			_finish("There's no place like the road that ends.")
 		return
-	_near_aunt = phase in [Phase.FIND_AUNT, Phase.REUNION] and (player.global_position.distance_to(AUNT_POS) < 4.6 or (phase == Phase.REUNION and _aunt_line > 0))
+	_near_aunt = phase in [Phase.FIND_AUNT, Phase.REUNION] and (player.global_position.distance_to(AUNT_POS) < 4.8 or (phase == Phase.REUNION and _aunt_line > 0))
+	if phase == Phase.FIND_AUNT and _near_aunt and _aunt_line == 0 and DisplayServer.get_name() not in ["headless", "Dummy"]:
+		_set_phase(Phase.REUNION)
+		_advance_aunt()
+		return
 	_near_uncle = player.global_position.distance_to(UNCLE_POS) < 3.6
 	_near_porch = phase in [Phase.WALK_HOME, Phase.PORCH] and player.global_position.distance_to(PORCH_PAD) < 3.5
 	_near_barn_door = not _inside_barn and not _inside_coop and player.global_position.distance_to(Vector3(-20.0, 0.08, 17.8)) < 2.2
