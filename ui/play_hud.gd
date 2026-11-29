@@ -92,6 +92,7 @@ const LEAD_DEFS := [
 ]
 
 func _ready() -> void:
+	layer = 10
 	add_to_group("hud")
 	_ensure_fade()
 	_ensure_threat_compass()
@@ -401,10 +402,13 @@ func set_kansas_mode(on: bool) -> void:
 	kansas_mode = on
 	if lead_bar:
 		lead_bar.visible = false
+	# Show the bottom-left Party Medallion Wheel & Armament Dock on ALL Oz levels (everywhere except Kansas!)
 	if _party_wheel:
-		_party_wheel.visible = not on and _roster_text != ""
+		_party_wheel.visible = not on
+		if not on and _party_wheel.has_method("refresh_from_party"):
+			_party_wheel.call("refresh_from_party")
 	if _armament_dock:
-		_armament_dock.visible = not on and _roster_text != ""
+		_armament_dock.visible = not on
 	if threat_radar:
 		threat_radar.visible = not on
 		if on and threat_radar.has_method("update_threat"):
@@ -418,9 +422,9 @@ func set_party_roster(text: String) -> void:
 	if lead_bar:
 		lead_bar.visible = false
 	if _party_wheel:
-		_party_wheel.visible = not kansas_mode and text != ""
+		_party_wheel.visible = not kansas_mode
 	if _armament_dock:
-		_armament_dock.visible = not kansas_mode and text != ""
+		_armament_dock.visible = not kansas_mode
 	_refresh_lead_bar()
 
 func set_objective(text: String) -> void:
@@ -941,7 +945,7 @@ func _build_vitality_ribbon() -> void:
 	_party_wheel.offset_right = 258.0
 	_party_wheel.offset_top = -188.0
 	_party_wheel.offset_bottom = -10.0
-	_party_wheel.visible = false
+	_party_wheel.visible = not kansas_mode
 	safe.add_child(_party_wheel)
 
 	# ========================================================================

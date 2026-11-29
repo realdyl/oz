@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://ui/widgets/threat_radar.gd" id="2_radar"]
 
 [node name="PlayHUD" type="CanvasLayer"]
+layer = 10
 script = ExtResource("1_script")
 
 [node name="SafeRoot" type="Control" parent="."]
@@ -16,10 +17,10 @@ mouse_filter = 2
 
 [node name="ObjectivePanel" type="PanelContainer" parent="SafeRoot"]
 layout_mode = 0
-offset_left = 16.0
-offset_top = 14.0
-offset_right = 416.0
-offset_bottom = 82.0
+offset_left = 20.0
+offset_top = 28.0
+offset_right = 420.0
+offset_bottom = 96.0
 mouse_filter = 2
 
 [node name="ObjHBox" type="HBoxContainer" parent="SafeRoot/ObjectivePanel"]
